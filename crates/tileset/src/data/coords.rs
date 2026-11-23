@@ -39,6 +39,18 @@ impl TileSize {
         }
     }
 
+    /// Width of a tile in pixels
+    #[inline]
+    pub const fn width(self) -> u32 {
+        self.width as u32
+    }
+
+    /// Height of a tile in pixels
+    #[inline]
+    pub const fn height(self) -> u32 {
+        self.height as u32
+    }
+
     /// Get the matrix dimension to use to store the tile pixel data
     #[inline]
     pub fn ndarray_dim(self) -> Ix2 {

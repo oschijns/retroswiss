@@ -6,6 +6,9 @@ pub mod base;
 /// Handle animated sprites
 pub mod animation;
 
+/// Handle tilesets and maps made with Tiled
+pub mod tiled;
+
 use crate::{
     data::{
         flip::Flip,
@@ -14,7 +17,9 @@ use crate::{
     },
     input_stack::{InputConfig, InputEntry, InputImage, InputStack},
     output_stack::{
-        OutError, OutputEntry, OutputImage, OutputStack, OutputStackError, animation::AnimationSet,
+        OutError, OutputEntry, OutputImage, OutputStack, OutputStackError,
+        animation::AnimationSet,
+        tiled::{OutLayer, OutMetaTile},
     },
     process::encode::encode_tiles,
     profile::Profile,
@@ -179,8 +184,42 @@ impl Builder {
                 let image = OutputImage::Animated(AnimationSet { sequences, frames });
                 Ok(Some(OutputEntry::new(entry, image)))
             }
-            InputImage::TiledTileset(tileset) => todo!("Tiled files not yet supported"),
-            InputImage::TiledMap(map) => todo!("Tiled files not yet supported"),
+            InputImage::TiledTileset(tileset) => {
+                let tiles = self.process_tiled_tileset(tileset, entry.palette.clone())?;
+
+                // Encode the metatiles for the target system
+                let tiles = tiles
+                    .iter()
+                    .map(|(id, tiles)| OutMetaTile {
+                        id: *id,
+                        map: encode_tiles(profile, tiles),
+                    })
+                    .collect();
+                let image = OutputImage::TiledTileset { tiles };
+                Ok(Some(OutputEntry::new(entry, image)))
+            }
+            InputImage::TiledMap(map) => {
+                let ([metatile_width, metatile_height], layers) =
+                    self.process_tiled_map(map, entry.palette.clone())?;
+
+                // Encode the layers for the target system
+                let layers = layers
+                    .into_iter()
+                    .map(|layer| OutLayer {
+                        name: layer.name,
+                        visible: layer.visible,
+                        origin_x: layer.origin[0],
+                        origin_y: layer.origin[1],
+                        map: encode_tiles(profile, &layer.tiles),
+                    })
+                    .collect();
+                let image = OutputImage::TiledMap {
+                    metatile_width,
+                    metatile_height,
+                    layers,
+                };
+                Ok(Some(OutputEntry::new(entry, image)))
+            }
         }
     }
 }

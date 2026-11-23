@@ -1,10 +1,16 @@
 /// Structure for generating animation sequence arrays
 pub mod animation;
 
+/// Structures for files made with the Tiled editor
+pub mod tiled;
+
 use crate::{
     data::{coords::Coords, palette::PaletteUseError, tilemap::TileData, tileset::TileSet},
     input_stack::InputEntry,
-    output_stack::animation::AnimationSet,
+    output_stack::{
+        animation::AnimationSet,
+        tiled::{OutLayer, OutMetaTile, TiledError},
+    },
 };
 use buddyasm_common::{List, Str};
 use core::{error, fmt};
@@ -50,6 +56,24 @@ pub enum OutputImage {
 
     /// Output an animated image
     Animated(AnimationSet),
+
+    /// Output the tiles of a Tiled tileset as metatiles
+    TiledTileset {
+        /// Metatiles ordered by their Tiled ID
+        tiles: Vec<OutMetaTile>,
+    },
+
+    /// Output the tile layers of a Tiled map
+    TiledMap {
+        /// Width of a Tiled tile in hardware tiles
+        metatile_width: u16,
+
+        /// Height of a Tiled tile in hardware tiles
+        metatile_height: u16,
+
+        /// Tile layers in the order they appear in the map
+        layers: Vec<OutLayer>,
+    },
 }
 
 /// Indexes map to reconstruct the pictural data
@@ -167,6 +191,10 @@ pub enum OutError {
 
     #[error("Failed to render aseprite image: {0}")]
     Aseprite(#[from] aseprite_loader::loader::LoadImageError),
+
+    /// Failed to process a Tiled file
+    #[error("Tiled: {0}")]
+    Tiled(#[from] TiledError),
 }
 
 /// List of errors when processing the tiles

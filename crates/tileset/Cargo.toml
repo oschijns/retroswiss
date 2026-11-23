@@ -23,10 +23,7 @@ required-features = ["binary"]
 
 [dependencies]
 
-buddyasm_common = {
-    path = "../common",
-    features = ["color-space", "image"],
-}
+buddyasm_common = { path = "../common", features = ["color-space", "image"] }
 
 # Report errors when loading images
 thiserror.workspace = true
