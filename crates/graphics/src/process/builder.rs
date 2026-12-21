@@ -172,7 +172,7 @@ impl Builder {
             }
             // Input is a character set (or similar)
             InputImage::FixedPosition { image, mapping } => {
-                let _ = self.process_fixed(&image.to_rgba8(), entry.palette.clone(), mapping)?;
+                self.process_fixed(&image.to_rgba8(), entry.palette.clone(), mapping)?;
                 Ok(None)
             }
             InputImage::Aseprite(aseprite) => {

@@ -117,7 +117,7 @@ impl Aseprite {
     /// Load Aseprite file from disk
     pub fn load(path: &Path) -> Result<Self, InError> {
         let raw = fs::read(path)?;
-        Self::try_new(raw, |raw| match AsepriteFile::load(&raw) {
+        Self::try_new(raw, |raw| match AsepriteFile::load(raw) {
             Ok(file) => Ok(Box::new(file)),
             Err(err) => Err(InError::Aseprite(err)),
         })

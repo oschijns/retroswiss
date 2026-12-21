@@ -1,3 +1,6 @@
+#![allow(clippy::unnecessary_cast)]
+#![allow(clippy::identity_op)]
+
 use crate::{
     data::tilemap::{TileData, TileMap},
     output_stack::{EncodedTile, OutMap, OutTile},
@@ -232,7 +235,7 @@ impl EncodeTileData for ProfileWonderSwan {
 impl EncodeTileData for ProfileMasterSystem {
     fn encode_tile_data(&self, tile: TileData) -> EncodedTile {
         /* no attributes */
-        let flip = match self.mode {
+        let _flip = match self.mode {
             BgFg::Bg(_) => flip::shift::<9>(tile.flip),
             BgFg::Fg(_) => flip::NONE,
         };

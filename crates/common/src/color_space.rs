@@ -59,6 +59,13 @@ impl ColorSpace {
     }
 }
 
+impl Default for ColorSpaceBuilder {
+    #[inline]
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ColorSpaceBuilder {
     /// Create a builder for a color space partitioning
     #[inline]
@@ -201,7 +208,7 @@ impl ColorSpace {
 
     /// Get the index of the provided color.
     pub fn by_index(&self, index: usize) -> Option<Rgb<u8>> {
-        self.read.map.get(&index).map(|c| *c)
+        self.read.map.get(&index).copied()
     }
 }
 

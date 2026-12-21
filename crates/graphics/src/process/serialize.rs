@@ -110,7 +110,7 @@ impl SerializeTileSet for ProfileWonderSwan {
         let mut wbuffer = BytesMut::with_capacity(buffer.len());
         for &byte in buffer.iter() {
             // swap the two nybbles
-            let wbyte = (byte >> 4) | (byte << 4);
+            let wbyte = byte.rotate_left(4);
             wbuffer.put_u8(wbyte);
         }
 
@@ -136,7 +136,7 @@ impl SerializeTileSet for ProfileMegaDrive {
         let mut wbuffer = BytesMut::with_capacity(buffer.len());
         for &byte in buffer.iter() {
             // swap the two nybbles
-            let wbyte = (byte >> 4) | (byte << 4);
+            let wbyte = byte.rotate_left(4);
             wbuffer.put_u8(wbyte);
         }
 

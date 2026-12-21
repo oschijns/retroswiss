@@ -27,7 +27,7 @@ pub fn prepare(profile: Profile, manifest: &Manifest) -> Result<InputStack, Inpu
     // Load the default palette
     let default_palette = if let Some(palette) = &manifest.config.default_palette {
         match Palette::load_from_entry(
-            &manifest,
+            manifest,
             palette,
             ALPHA_THRESHOLD,
             manifest.config.use_dithering,
@@ -103,7 +103,7 @@ impl<'m> Context<'m> {
         // Check if we have a palette override for this entry
         let palette = if let Some(palette) = &entry.palette {
             match Palette::load_from_entry(
-                &self.manifest,
+                self.manifest,
                 palette,
                 ALPHA_THRESHOLD,
                 entry.use_dithering,

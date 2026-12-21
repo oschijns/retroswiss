@@ -57,7 +57,7 @@ impl Builder {
                 let mut seq = Vec::with_capacity(count);
 
                 // Iterate over the frames in this animation
-                for i in tag.range.clone().into_iter() {
+                for i in tag.range.clone() {
                     // Convert the image data into an exploitable format
                     work_area.render_frame(i as usize)?;
                     let frame_data = &work_area.file.frames[i as usize];
@@ -75,7 +75,7 @@ impl Builder {
                 let mut seq = Vec::with_capacity(count);
 
                 // Iterate over the frames in this animation
-                for i in tag.range.clone().into_iter() {
+                for i in tag.range.clone() {
                     // Convert the image data into an exploitable format
                     work_area.render_frame(i as usize)?;
                     let frame_data = &work_area.file.frames[i as usize];
@@ -94,7 +94,7 @@ impl Builder {
                 let mut seq = Vec::with_capacity(count);
 
                 // Iterate over the frames in this animation
-                for i in tag.range.clone().into_iter() {
+                for i in tag.range.clone() {
                     // Convert the image data into an exploitable format
                     work_area.render_frame(i as usize)?;
                     let frame_data = &work_area.file.frames[i as usize];
@@ -113,7 +113,7 @@ impl Builder {
                 let mut seq = Vec::with_capacity(count);
 
                 // Iterate over the frames in this animation
-                for i in tag.range.clone().into_iter() {
+                for i in tag.range.clone() {
                     // Convert the image data into an exploitable format
                     work_area.render_frame(i as usize)?;
                     let frame_data = &work_area.file.frames[i as usize];
@@ -167,15 +167,13 @@ impl<'f> WorkArea<'f> {
 
         // Allocate a buffer for rendering the images
         let size = width as usize * height as usize * 4usize;
-        let mut write_buffer = Vec::<u8>::with_capacity(size);
-        write_buffer.resize(size, 0);
 
         // Allocate a RGBA image buffer
         let image = RgbaImage::new(width as u32, height as u32);
 
         Self {
             file,
-            write_buffer,
+            write_buffer: vec![0; size],
             image,
             frames: Vec::new(),
         }
