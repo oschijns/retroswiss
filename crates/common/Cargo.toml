@@ -1,5 +1,5 @@
 [package]
-name = "buddyasm_common"
+name = "retroswiss-common"
 description = "Common components when building binaries"
 repository.workspace = true
 categories.workspace = true
@@ -28,12 +28,8 @@ toml = "1.1"
 # Handle errors
 anyhow = "1.0"
 
-# Access RGB and RGBA types
-image = {
-    version = "0.25",
-    default-features = false,
-    optional = true,
-}
+image = { version = "0.25", default-features = false, optional = true }
 
+# Access RGB and RGBA types
 # Parse a string to extract a color value
 regex = { version = "1.13", optional = true }

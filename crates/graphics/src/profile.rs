@@ -2,7 +2,7 @@ use crate::{
     data::{coords::TileSize, flip::Flip},
     manifest::TileKind,
 };
-use buddyasm_common::system::System;
+use retroswiss_common::system::System;
 use std::str::FromStr;
 use strum::EnumString;
 

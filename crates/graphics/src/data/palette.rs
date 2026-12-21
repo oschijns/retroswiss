@@ -7,20 +7,17 @@ use crate::{
     },
     manifest::{self, Manifest},
 };
-use buddyasm_common::{
+use ndarray::{Array2, Ix, Ix2};
+use retroswiss_common::{
     List, Str,
     color::{ColorError, rgba_from_hex},
+    color_space::{ColorSpace, ColorSpaceBuilder, LockError},
     image::{
-        ImageError, ImageResult, Pixel, Rgba, RgbaImage,
+        self, ImageError, ImageResult, Pixel, Rgba, RgbaImage,
         imageops::{ColorMap, dither},
     },
     manifest::Manifest as _,
 };
-use buddyasm_common::{
-    color_space::{ColorSpace, ColorSpaceBuilder, LockError},
-    image,
-};
-use ndarray::{Array2, Ix, Ix2};
 use std::{path::Path, sync::Arc};
 
 /// Set of palettes to look for in an input image

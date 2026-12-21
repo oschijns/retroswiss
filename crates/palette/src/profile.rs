@@ -1,5 +1,5 @@
 use crate::profile::constants::*;
-use buddyasm_common::{color_space::ColorSpace, image::Rgb, system::System};
+use retroswiss_common::{color_space::ColorSpace, image::Rgb, system::System};
 
 /// Raw data for constructing palettes
 mod constants;

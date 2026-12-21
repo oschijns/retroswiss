@@ -1,5 +1,5 @@
 [package]
-name = "buddyasm_text"
+name = "retroswiss-dialog"
 description = "Read paragraphs and re-encode them into matrices of bytes"
 repository.workspace = true
 categories.workspace = true
@@ -23,7 +23,7 @@ required-features = ["binary"]
 
 [dependencies]
 
-buddyasm_common = { path = "../common" }
+retroswiss-common = { path = "../common" }
 
 # Report errors when loading images
 thiserror.workspace = true

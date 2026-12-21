@@ -1,5 +1,5 @@
-use buddyasm_common::{List, Str, system::System};
 use minijinja::syntax::SyntaxConfig;
+use retroswiss_common::{List, Str, system::System};
 use serde::Deserialize;
 use std::{
     borrow::Cow,
@@ -28,7 +28,7 @@ pub struct Manifest {
     pub entries: Vec<ManifestEntry>,
 }
 
-impl buddyasm_common::manifest::Manifest for Manifest {
+impl retroswiss_common::manifest::Manifest for Manifest {
     /// Path to the directory containing this manifest file
     fn set_path(&mut self, path: PathBuf) {
         self.path = path;
@@ -258,7 +258,7 @@ pub enum Palette {
 
 /// Set of default values
 pub mod default {
-    use buddyasm_common::Str;
+    use retroswiss_common::Str;
 
     /// Default prefix for binary literals
     pub const PREFIX_BIN: &str = "0b";

@@ -15,8 +15,8 @@ use crate::{
     output_stack::tiled::TiledError,
 };
 use ::tiled::{ChunkData, Layer, LayerType, Map, Orientation, TileLayer, Tileset};
-use buddyasm_common::image::{self, GenericImageView as _, Rgba, RgbaImage, imageops};
 use ndarray::{Array2, s};
+use retroswiss_common::image::{self, GenericImageView as _, Rgba, RgbaImage, imageops};
 use std::{collections::hash_map::Entry, path::PathBuf};
 
 /// Identify a Tiled tile as placed on a map:

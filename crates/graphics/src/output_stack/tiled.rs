@@ -4,7 +4,7 @@ use crate::{
     data::coords::TileSize,
     output_stack::{OutMap, TilesError},
 };
-use buddyasm_common::image::ImageError;
+use retroswiss_common::image::ImageError;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 

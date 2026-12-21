@@ -1,5 +1,5 @@
 [package]
-name = "buddyasm_tileset"
+name = "retroswiss-graphics"
 description = "Read images and convert them into optimized tilesets for retro consoles"
 repository.workspace = true
 categories.workspace = true
@@ -23,7 +23,7 @@ required-features = ["binary"]
 
 [dependencies]
 
-buddyasm_common = { path = "../common", features = ["color-space", "image"] }
+retroswiss-common = { path = "../common", features = ["color-space", "image"] }
 
 # Report errors when loading images
 thiserror.workspace = true

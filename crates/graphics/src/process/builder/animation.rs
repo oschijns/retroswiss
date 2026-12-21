@@ -8,9 +8,9 @@ use crate::{
     },
 };
 use aseprite_loader::loader::{AsepriteFile, LayerSelection, LoadImageError, Tag};
-use buddyasm_common::image::{Rgba, RgbaImage};
 use itertools::Itertools;
 use regex::Regex;
+use retroswiss_common::image::{Rgba, RgbaImage};
 use std::{str::FromStr, sync::LazyLock};
 use strum::ParseError;
 

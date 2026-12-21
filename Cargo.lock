@@ -252,76 +252,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "buddyasm_common"
-version = "0.0.1"
-dependencies = [
- "anyhow",
- "image",
- "regex",
- "serde",
- "thiserror",
- "toml",
-]
-
-[[package]]
-name = "buddyasm_palette"
-version = "0.0.1"
-dependencies = [
- "buddyasm_common",
- "clap",
- "minijinja",
- "ndarray",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "buddyasm_text"
-version = "0.0.1"
-dependencies = [
- "buddyasm_common",
- "clap",
- "itertools 0.15.0",
- "minijinja",
- "ndarray",
- "serde",
- "serde_json",
- "textwrap",
- "thiserror",
-]
-
-[[package]]
-name = "buddyasm_tileset"
-version = "0.0.1"
-dependencies = [
- "aseprite-loader",
- "bitfield",
- "bitvec",
- "buddyasm_common",
- "bytemuck",
- "bytes",
- "clap",
- "itertools 0.15.0",
- "minijinja",
- "ndarray",
- "ouroboros",
- "regex",
- "serde",
- "serde_json",
- "strum 0.28.0",
- "thiserror",
- "tiled",
-]
-
-[[package]]
-name = "buddyasm_translator"
-version = "0.0.1"
-dependencies = [
- "regex",
-]
-
-[[package]]
 name = "built"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1409,6 +1339,69 @@ name = "regex-syntax"
 version = "0.8.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
+
+[[package]]
+name = "retroswiss-common"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "image",
+ "regex",
+ "serde",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
+name = "retroswiss-dialog"
+version = "0.0.1"
+dependencies = [
+ "clap",
+ "itertools 0.15.0",
+ "minijinja",
+ "ndarray",
+ "retroswiss-common",
+ "serde",
+ "serde_json",
+ "textwrap",
+ "thiserror",
+]
+
+[[package]]
+name = "retroswiss-graphics"
+version = "0.0.1"
+dependencies = [
+ "aseprite-loader",
+ "bitfield",
+ "bitvec",
+ "bytemuck",
+ "bytes",
+ "clap",
+ "itertools 0.15.0",
+ "minijinja",
+ "ndarray",
+ "ouroboros",
+ "regex",
+ "retroswiss-common",
+ "serde",
+ "serde_json",
+ "strum 0.28.0",
+ "thiserror",
+ "tiled",
+]
+
+[[package]]
+name = "retroswiss-palette"
+version = "0.0.1"
+dependencies = [
+ "clap",
+ "minijinja",
+ "ndarray",
+ "retroswiss-common",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
 
 [[package]]
 name = "rgb"

@@ -1,4 +1,4 @@
-use buddyasm_common::image::Rgb;
+use retroswiss_common::image::Rgb;
 
 const fn rgb(hex: u32) -> Rgb<u8> {
     let [_, r, g, b] = u32::to_be_bytes(hex);

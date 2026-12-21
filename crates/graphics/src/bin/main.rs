@@ -1,11 +1,13 @@
 //! Process pictures to generate a unified tileset
 
-use buddyasm_common::{
+use clap::{self, Parser};
+use minijinja::Environment;
+use retroswiss_common::{
     anyhow,
     image::EncodableLayout,
     manifest::{Manifest as _, load_manifest},
 };
-use buddyasm_tileset::{
+use retroswiss_graphics::{
     manifest::Manifest,
     process::{
         builder::process_stack, encode::EncodeTileData, prepare::prepare,
@@ -14,8 +16,6 @@ use buddyasm_tileset::{
     profile::Profile,
     template::{self, render},
 };
-use clap::{self, Parser};
-use minijinja::Environment;
 use std::{
     env,
     ffi::OsString,
@@ -74,14 +74,14 @@ fn main() -> Result<(), anyhow::Error> {
     let mut env = Environment::new();
     template::setup(
         &mut env,
-        &manifest.get_path(),
+        manifest.get_path(),
         manifest.templating.as_ref(),
         profile.long_word(),
     )?;
 
     // Create the input stack to process and generate the output stack
     let input = prepare(profile, &manifest)?;
-    template::load_templates(&mut env, &manifest.get_path(), &input.stack)?;
+    template::load_templates(&mut env, manifest.get_path(), &input.stack)?;
     let output = process_stack(&input)?;
 
     // serialize the result

@@ -11,8 +11,11 @@ use crate::{
     process::config::ToConfig,
     profile::Profile,
 };
-use buddyasm_common::image::{GenericImageView as _, open};
-use buddyasm_common::{color_space::ALPHA_THRESHOLD, manifest::Manifest as _};
+use retroswiss_common::{
+    color_space::ALPHA_THRESHOLD,
+    image::{GenericImageView as _, open},
+    manifest::Manifest as _,
+};
 
 /// Load an input stack from the provided config
 pub fn prepare(profile: Profile, manifest: &Manifest) -> Result<InputStack, InputStackError> {

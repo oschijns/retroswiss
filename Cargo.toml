@@ -1,15 +1,14 @@
 [workspace]
 members = [
     "crates/common",
-    "crates/text",
     "crates/palette",
-    "crates/tileset",
-    "crates/translator",
+    "crates/dialog",
+    "crates/graphics",
 ]
 resolver = "2"
 
 [workspace.package]
-description = "Companion libraries for customasm"
+description = "Swiss-army knife for retro console development"
 authors = ["Olivier Schyns <https://github.com/oschijns>"]
 repository = "https://github.com/oschijns/buddyasm"
 keywords = ["asm"]

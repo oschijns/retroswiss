@@ -8,12 +8,12 @@ use crate::{
     profile::Profile,
 };
 use aseprite_loader::loader::{AsepriteFile, LoadSpriteError};
-use buddyasm_common::{
+use core::{error, fmt};
+use ouroboros::self_referencing;
+use retroswiss_common::{
     List, Str,
     image::{DynamicImage, ImageError},
 };
-use core::{error, fmt};
-use ouroboros::self_referencing;
 use std::{
     fs, io,
     path::{Path, PathBuf},

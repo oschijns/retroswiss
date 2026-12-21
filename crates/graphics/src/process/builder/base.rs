@@ -9,9 +9,9 @@ use crate::{
     },
     output_stack::{TileError, TilesError},
 };
-use buddyasm_common::image::{GenericImageView, RgbaImage};
 use itertools::Itertools;
 use ndarray::Array2;
+use retroswiss_common::image::{GenericImageView, RgbaImage};
 
 impl Builder {
     /// Process the given images with the associated palette

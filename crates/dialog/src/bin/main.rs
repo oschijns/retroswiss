@@ -1,6 +1,6 @@
-use buddyasm_common::anyhow;
-use buddyasm_text::text::Config;
 use clap::{self, Parser};
+use retroswiss_common::anyhow;
+use retroswiss_dialog::text::Config;
 
 /// Command-line interface
 #[derive(Debug, clap::Parser)]
