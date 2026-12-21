@@ -10,7 +10,7 @@ resolver = "2"
 [workspace.package]
 description = "Swiss-army knife for retro console development"
 authors = ["Olivier Schyns <https://github.com/oschijns>"]
-repository = "https://github.com/oschijns/buddyasm"
+repository = "https://github.com/oschijns/retroswiss"
 keywords = ["asm"]
 categories = ["asm"]
 version = "0.0.1"

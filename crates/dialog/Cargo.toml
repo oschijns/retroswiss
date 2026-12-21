@@ -11,10 +11,11 @@ license.workspace = true
 
 
 [features]
-default = ["binary"]
+default = []
+src-gen = ["dep:minijinja"]
 
 # dependencies enabled when building the binary
-binary = ["dep:clap"]
+binary = ["dep:clap", "src-gen"]
 
 [[bin]]
 name = "main"
@@ -22,7 +23,7 @@ required-features = ["binary"]
 
 
 [dependencies]
-
+# Common crate
 retroswiss-common = { path = "../common" }
 
 # Report errors when loading images
@@ -43,7 +44,7 @@ itertools = "0.15"
 #bladeink-compiler = "2.0"
 
 # Generate source files from data processed
-minijinja = { version = "2.24", features = ["custom_syntax"] }
+minijinja = { version = "2.24", features = ["custom_syntax"], optional = true }
 
 # Command-line arguments
 clap = { version = "4.6", features = ["derive"], optional = true }

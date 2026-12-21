@@ -1,12 +1,12 @@
+#[cfg(feature = "src-gen")]
 use minijinja::syntax::SyntaxConfig;
+
+#[cfg(feature = "src-gen")]
+use std::borrow::Cow;
+
 use retroswiss_common::{List, Str, system::System};
 use serde::Deserialize;
-use std::{
-    borrow::Cow,
-    path::{Path, PathBuf},
-};
-
-use crate::manifest::default::{PREFIX_BIN, PREFIX_HEX, PREFIX_OCT};
+use std::path::{Path, PathBuf};
 
 /// Configuration of the input stack to process
 #[derive(Debug, Clone, Deserialize)]
@@ -21,6 +21,7 @@ pub struct Manifest {
 
     /// Templating configuration
     #[serde(alias = "template")]
+    #[cfg(feature = "src-gen")]
     pub templating: Option<Templating>,
 
     /// Entries to process
@@ -77,6 +78,7 @@ pub struct Config {
     pub file_chr: Option<PathBuf>,
 }
 
+#[cfg(feature = "src-gen")]
 /// Templating configuration
 #[derive(Debug, Clone, Deserialize)]
 pub struct Templating {
@@ -123,9 +125,11 @@ pub struct Templating {
     pub prefix_comment: Option<Str>,
 }
 
+#[cfg(feature = "src-gen")]
 /// Build the default config for templates
 impl Default for Templating {
     fn default() -> Self {
+        use crate::manifest::default::*;
         Self {
             includes: None,
             prefix_bin: PREFIX_BIN.to_string().into_boxed_str(),
@@ -140,6 +144,7 @@ impl Default for Templating {
     }
 }
 
+#[cfg(feature = "src-gen")]
 impl Templating {
     /// Get overridden template delimiters
     pub fn get_syntax_config(&self) -> Result<SyntaxConfig, minijinja::Error> {
@@ -257,6 +262,7 @@ pub enum Palette {
 }
 
 /// Set of default values
+#[cfg(feature = "src-gen")]
 pub mod default {
     use retroswiss_common::Str;
 

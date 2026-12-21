@@ -28,6 +28,7 @@ toml = "1.1"
 # Handle errors
 anyhow = "1.0"
 
+# Handle RGB encoding
 image = { version = "0.25", default-features = false, optional = true }
 
 # Access RGB and RGBA types

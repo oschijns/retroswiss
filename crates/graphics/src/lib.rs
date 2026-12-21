@@ -19,6 +19,7 @@ pub mod data;
 pub mod process;
 
 /// Define templating relevant procedures
+#[cfg(feature = "src-gen")]
 pub mod template;
 
 //pub mod config;
