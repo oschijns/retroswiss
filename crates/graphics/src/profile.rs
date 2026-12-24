@@ -272,6 +272,15 @@ pub struct ProfileVirtualBoy {
 
 impl_traits!(ProfileVirtualBoy);
 
+/// Game Boy Advance Profile
+#[derive(Debug, Clone, Copy)]
+pub struct ProfileGameBoyAdvance {
+    /// Specify background or foreground mode
+    pub mode: BgFg<Const, SpriteNintendo1>,
+}
+
+impl_traits!(ProfileGameBoyAdvance);
+
 /// Sprite modes supported by the Famicom / GameBoy
 #[repr(u8)]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, EnumString)]

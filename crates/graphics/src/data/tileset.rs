@@ -67,7 +67,7 @@ impl Tile {
     #[inline]
     pub fn flip_horizontal(&self) -> Self {
         let mut data = self.0.clone();
-        data.invert_axis(Axis(0));
+        data.invert_axis(Axis(1));
         Self(data)
     }
 
@@ -75,7 +75,7 @@ impl Tile {
     #[inline]
     pub fn flip_vertical(&self) -> Self {
         let mut data = self.0.clone();
-        data.invert_axis(Axis(1));
+        data.invert_axis(Axis(0));
         Self(data)
     }
 

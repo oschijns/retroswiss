@@ -4,11 +4,7 @@
 use crate::{
     data::tilemap::{TileData, TileMap},
     output_stack::{EncodedTile, OutMap, OutTile},
-    profile::{
-        BgFg, Profile, ProfileFamicom, ProfileGameBoy, ProfileGameBoyColor, ProfileMasterSystem,
-        ProfileMegaDrive, ProfileNeoGeo, ProfileNeoGeoPocket, ProfilePcEngine, ProfileSuperFamicom,
-        ProfileVirtualBoy, ProfileWonderSwan,
-    },
+    profile::*,
 };
 use ndarray::Array2;
 
@@ -343,12 +339,13 @@ mod flip {
     /// Encodes a flip value for a target with arbitrary bit positions for
     /// horizontal and vertical flipping.
     #[inline]
+    #[rustfmt::skip]
     pub(super) fn pos<const H: usize, const V: usize>(flip: Flip) -> u16 {
         match flip {
-            Flip::None => 0,
+            Flip::None       => 0,
             Flip::Horizontal => 1 << H,
-            Flip::Vertical => 1 << V,
-            Flip::Both => (1 << H) | (1 << V),
+            Flip::Vertical   => 1 << V,
+            Flip::Both       => (1 << H) | (1 << V),
         }
     }
 }

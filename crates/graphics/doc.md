@@ -8,15 +8,25 @@ manual work.
 
 ## Supported hardwares
 
-- _NES / Famicom_
-- _SNES / Super Famicom_
-- _GameBoy & GameBoy Color_
-- _PC-Engine_
-- _WonderSwan_
-- _MasterSystem_
-- _Genesis / MegaDrive_
-- _NeoGeo Pocket_
-- _NeoGeo_
+- _Nintendo NES / Famicom_
+- _Nintendo SNES / Super Famicom_
+- _Nintendo GameBoy & GameBoy Color_
+- _Nintendo VirtualBoy_
+- _Nintendo GameBoy Advance_
+- _NEC PC-Engine_
+- _Bandai WonderSwan_
+- _SEGA MasterSystem_
+- _SEGA Genesis / MegaDrive_
+- _SNK NeoGeo Pocket_
+- _SNK NeoGeo_
+
+### To consider
+
+- _Nintendo_ 64
+- _Nintendo DS_
+- _SEGA 32X_
+- _SEGA Saturn_
+- _Sony Playstation_
 
 ## Usage
 
