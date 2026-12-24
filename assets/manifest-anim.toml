@@ -14,7 +14,7 @@ bit_plane = "bpp2"
 default_palette = "palette.png"
 
 # Where to output the processed tileset
-output = "../../../output/anim"
+output = "../output/anim"
 
 
 [[entry]]

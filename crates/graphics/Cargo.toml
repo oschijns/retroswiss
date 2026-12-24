@@ -42,7 +42,6 @@ itertools = "0.15"
 
 # Serialize the data into a contiguous sequence
 bytes = "1.11"
-bitfield = "0.19"
 bitvec = "1.0"
 bytemuck = "1.25"
 

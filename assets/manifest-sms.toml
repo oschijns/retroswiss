@@ -2,19 +2,16 @@
 [config]
 
 # Target hardware
-system = "super-famicom"
+system = "master-system"
 
 # Background or Foreground tileset
 kind = "bg"
-
-# Bitplane layout
-bit_plane = "bpp4"
 
 # Default palette to use for processing the spritework
 default_palette = "palette.png"
 
 # Where to output the processed tileset
-output = "../../../output/snes"
+output = "../output/sms"
 
 
 # Templating configuration
@@ -29,9 +26,9 @@ prefix_oct = "0o"
 prefix_hex = "0x"
 
 # Override delimiters
-delimiter_block    = ["{%", "%}"]
+delimiter_block = ["{%", "%}"]
 delimiter_variable = ["{{", "}}"]
-delimiter_comment  = ["{#", "#}"]
+delimiter_comment = ["{#", "#}"]
 
 
 # List of entries to process
@@ -42,7 +39,7 @@ delimiter_comment  = ["{#", "#}"]
 image = "font_vincent.png"
 
 # Pick all printable ASCII characters and place them at the expected location for ASCII characters
-fixed_mapping = [ { start = 0x20, end = 0x7F, target = 0x20 } ]
+fixed_mapping = [{ start = 0x20, end = 0x7F, target = 0x20 }]
 
 [[entry]]
 

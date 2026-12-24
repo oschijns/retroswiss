@@ -1,8 +1,9 @@
 
+# Main configuration section
 [config]
 
 # Target hardware
-system = "megadrive"
+system = "gameboy"
 
 # Background or Foreground tileset
 kind = "bg"
@@ -11,7 +12,7 @@ kind = "bg"
 default_palette = "palette.png"
 
 # Where to output the processed tileset
-output = "../../../output/md"
+output = "../output/gb"
 
 
 # Templating configuration
@@ -26,9 +27,9 @@ prefix_oct = "0o"
 prefix_hex = "0x"
 
 # Override delimiters
-delimiter_block    = ["{%", "%}"]
+delimiter_block = ["{%", "%}"]
 delimiter_variable = ["{{", "}}"]
-delimiter_comment  = ["{#", "#}"]
+delimiter_comment = ["{#", "#}"]
 
 
 # List of entries to process
@@ -39,7 +40,7 @@ delimiter_comment  = ["{#", "#}"]
 image = "font_vincent.png"
 
 # Pick all printable ASCII characters and place them at the expected location for ASCII characters
-fixed_mapping = [ { start = 0x20, end = 0x7F, target = 0x20 } ]
+fixed_mapping = [{ start = 0x20, end = 0x7F, target = 0x20 }]
 
 [[entry]]
 

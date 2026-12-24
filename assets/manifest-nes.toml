@@ -2,7 +2,7 @@
 [config]
 
 # Target hardware
-system = "virtual-boy"
+system = "famicom"
 
 # Background or Foreground tileset
 kind = "bg"
@@ -11,10 +11,35 @@ kind = "bg"
 bit_plane = "bpp2"
 
 # Default palette to use for processing the spritework
-default_palette = "palette.png"
+default_palette = [
+    [
+        "#000000",
+        "#6e2813",
+        "#c14a4a",
+        "#ffffff",
+    ],
+    [
+        "#000000",
+        "#cfbd2f",
+        "#e4e991",
+        "#ffffff",
+    ],
+    [
+        "#000000",
+        "#5ca74c",
+        "#2cd735",
+        "#ffffff",
+    ],
+    [
+        "#000000",
+        "#2a7277",
+        "#478eed",
+        "#ffffff",
+    ],
+]
 
 # Where to output the processed tileset
-output = "../../../output/vb"
+output = "../output/nes"
 
 
 # Templating configuration
@@ -29,9 +54,9 @@ prefix_oct = "0o"
 prefix_hex = "0x"
 
 # Override delimiters
-delimiter_block    = ["{%", "%}"]
+delimiter_block = ["{%", "%}"]
 delimiter_variable = ["{{", "}}"]
-delimiter_comment  = ["{#", "#}"]
+delimiter_comment = ["{#", "#}"]
 
 
 # List of entries to process
@@ -42,7 +67,8 @@ delimiter_comment  = ["{#", "#}"]
 image = "font_vincent.png"
 
 # Pick all printable ASCII characters and place them at the expected location for ASCII characters
-fixed_mapping = [ { start = 0x20, end = 0x7F, target = 0x20 } ]
+fixed_mapping = [{ start = 0x20, end = 0x7F, target = 0x20 }]
+
 
 [[entry]]
 
