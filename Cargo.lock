@@ -1337,14 +1337,12 @@ name = "retroswiss-dialog"
 version = "0.0.1"
 dependencies = [
  "clap",
- "itertools 0.15.0",
  "minijinja",
  "ndarray",
  "retroswiss-common",
  "serde",
  "serde_json",
  "textwrap",
- "thiserror",
 ]
 
 [[package]]

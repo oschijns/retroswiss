@@ -15,7 +15,7 @@ default = []
 src-gen = ["dep:minijinja"]
 
 # dependencies enabled when building the binary
-binary = ["dep:clap", "src-gen"]
+binary = ["dep:clap", "dep:serde_json", "dep:ndarray", "src-gen"]
 
 [[bin]]
 name = "main"
@@ -31,10 +31,10 @@ thiserror.workspace = true
 
 # Serialize & deserialize data
 serde.workspace = true
-serde_json = "1.0"
+serde_json = { version = "1.0", optional = true }
 
 # Store the result in a 2D matrix
-ndarray = { version = "0.17", features = ["rayon", "serde"] }
+ndarray = { version = "0.17", features = ["rayon", "serde"], optional = true }
 
 # Generate source files from data processed
 minijinja = { version = "2.24", features = ["custom_syntax"], optional = true }

@@ -15,7 +15,7 @@ default = []
 src-gen = ["dep:minijinja"]
 
 # dependencies enabled when building the binary
-binary = ["dep:clap", "src-gen"]
+binary = ["dep:clap", "dep:serde_json", "src-gen"]
 
 [[bin]]
 name = "main"
@@ -31,7 +31,7 @@ thiserror.workspace = true
 
 # Serialize & deserialize data
 serde.workspace = true
-serde_json = "1.0"
+serde_json = { version = "1.0", optional = true }
 
 # Map enums with strings
 strum = { version = "0.28", features = ["derive"] }

@@ -15,7 +15,7 @@ default = []
 src-gen = ["dep:minijinja"]
 
 # dependencies enabled when building the binary
-binary = ["dep:clap", "src-gen"]
+binary = ["dep:clap", "dep:serde_json", "dep:retroswiss-common", "src-gen"]
 
 [[bin]]
 name = "main"
@@ -24,19 +24,15 @@ required-features = ["binary"]
 
 [dependencies]
 # Common crate
-retroswiss-common = { path = "../common" }
-
-# Report errors when loading images
-thiserror.workspace = true
+retroswiss-common = { path = "../common", optional = true }
 
 # Serialize & deserialize data
 serde.workspace = true
-serde_json = "1.0"
+serde_json = { version = "1.0", optional = true }
 
 # Allow reformatting text so that it fits the target text box
 textwrap = "0.16"
 ndarray = { version = "0.17", features = ["rayon", "serde"] }
-itertools = "0.15"
 
 # Handle dialog scripts
 #yarnspinner = "0.9.0"
