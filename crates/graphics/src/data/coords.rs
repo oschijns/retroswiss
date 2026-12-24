@@ -51,10 +51,11 @@ impl TileSize {
         self.height as u32
     }
 
-    /// Get the matrix dimension to use to store the tile pixel data
+    /// Get the matrix dimension to use to store the tile pixel data.
+    /// Pixels are stored row by row: axis 0 is `y`, axis 1 is `x`.
     #[inline]
     pub fn ndarray_dim(self) -> Ix2 {
-        Ix2(self.width as Ix, self.height as Ix)
+        Ix2(self.height as Ix, self.width as Ix)
     }
 }
 

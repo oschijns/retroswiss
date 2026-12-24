@@ -1,13 +1,18 @@
 //! Define generic strategies for serializing a tile.
 
-use crate::{data::tileset::TileSet, profile::*};
+use crate::{
+    data::tileset::{Tile, TileSet},
+    profile::*,
+};
 use bitvec::{
     order::{BitOrder, Lsb0, Msb0},
     store::BitStore,
     vec::BitVec,
 };
 use bytemuck::cast_slice;
-use bytes::{BufMut, Bytes, BytesMut};
+use bytes::Bytes;
+use itertools::iproduct;
+use ndarray::s;
 
 /// Serialize the generated tileset for the target system profile
 pub trait SerializeTileSet {
@@ -39,9 +44,11 @@ impl SerializeTileSet for Profile {
 impl SerializeTileSet for ProfileFamicom {
     /// Serialize the tileset in a Famicom compatible layout
     fn serialize(&self, tileset: &TileSet) -> Bytes {
+        // 8x16 sprites are made of two consecutive tiles
+        let tileset = split_cells(tileset, 8, CellOrder::Rows);
         let bits: BitVec<u8, Lsb0> = match self.bitplane {
-            BitplaneFamicom::Bpp1 => SerialMono.serialize(tileset),
-            BitplaneFamicom::Bpp2 => SerialTileSplit::new(2).serialize(tileset),
+            BitplaneFamicom::Bpp1 => SerialMono.serialize(&tileset),
+            BitplaneFamicom::Bpp2 => SerialTileSplit::new(2).serialize(&tileset),
         };
         Bytes::copy_from_slice(bits.as_raw_slice())
     }
@@ -55,7 +62,7 @@ impl SerializeTileSet for ProfileSuperFamicom {
             BitplaneSuperFamicom::Bpp2  => SerialInterleave::new(2).serialize(tileset),
             BitplaneSuperFamicom::Bpp4  => SerialInterleave::new(4).serialize(tileset),
             BitplaneSuperFamicom::Bpp8  => SerialInterleave::new(8).serialize(tileset),
-            BitplaneSuperFamicom::Mode7 => SerialLinear    ::new(8).serialize(tileset),
+            BitplaneSuperFamicom::Mode7 => SerialLinear    ::low_bit_first(8).serialize(tileset),
         };
         Bytes::copy_from_slice(bits.as_raw_slice())
     }
@@ -80,8 +87,8 @@ impl SerializeTileSet for ProfileGameBoyColor {
 impl SerializeTileSet for ProfileVirtualBoy {
     /// Serialize the tileset in a VirtualBoy compatible layout
     fn serialize(&self, tileset: &TileSet) -> Bytes {
-        let bits: BitVec<u16, Msb0> = SerialLinear::new(2).serialize(tileset);
-        Bytes::copy_from_slice(cast_slice(bits.as_raw_slice()))
+        let bits: BitVec<u8, Lsb0> = SerialLinear::low_bit_first(2).serialize(tileset);
+        Bytes::copy_from_slice(bits.as_raw_slice())
     }
 }
 
@@ -94,7 +101,9 @@ impl SerializeTileSet for ProfilePcEngine {
                 Bytes::copy_from_slice(bits.as_raw_slice())
             }
             BgFg::Fg(_) => {
-                let bits: BitVec<u16, Lsb0> = SerialTileSplit::new(4).serialize(tileset);
+                // Sprites are made of 16x16 cells ordered row by row
+                let tileset = split_cells(tileset, 16, CellOrder::Rows);
+                let bits: BitVec<u16, Lsb0> = SerialTileSplit::new(4).serialize(&tileset);
                 Bytes::copy_from_slice(cast_slice(bits.as_raw_slice()))
             }
         }
@@ -102,27 +111,19 @@ impl SerializeTileSet for ProfilePcEngine {
 }
 
 impl SerializeTileSet for ProfileWonderSwan {
-    /// Serialize the tileset in a WonderSwan compatible layout
+    /// Serialize the tileset in a WonderSwan Color compatible layout (4bpp packed)
     fn serialize(&self, tileset: &TileSet) -> Bytes {
-        let bits: BitVec<u32, Msb0> = SerialLinear::new(4).serialize(tileset);
-        let buffer = Bytes::copy_from_slice(cast_slice(bits.as_raw_slice()));
-
-        // Swap the nybbles of each byte
-        let mut wbuffer = BytesMut::with_capacity(buffer.len());
-        for &byte in buffer.iter() {
-            // swap the two nybbles
-            let wbyte = byte.rotate_left(4);
-            wbuffer.put_u8(wbyte);
-        }
-
-        wbuffer.freeze()
+        let bits: BitVec<u8, Msb0> = SerialLinear::high_bit_first(4).serialize(tileset);
+        Bytes::copy_from_slice(bits.as_raw_slice())
     }
 }
 
 impl SerializeTileSet for ProfileMasterSystem {
     /// Serialize the tileset in a MasterSystem compatible layout
     fn serialize(&self, tileset: &TileSet) -> Bytes {
-        let bits: BitVec<u8, Lsb0> = SerialRowSplit::new(4).serialize(tileset);
+        // 8x16 sprites are made of two consecutive tiles
+        let tileset = split_cells(tileset, 8, CellOrder::Rows);
+        let bits: BitVec<u8, Lsb0> = SerialRowSplit::new(4).serialize(&tileset);
         Bytes::copy_from_slice(cast_slice(bits.as_raw_slice()))
     }
 }
@@ -130,34 +131,111 @@ impl SerializeTileSet for ProfileMasterSystem {
 impl SerializeTileSet for ProfileMegaDrive {
     /// Serialize the tileset in a MegaDrive compatible layout
     fn serialize(&self, tileset: &TileSet) -> Bytes {
-        let bits: BitVec<u32, Msb0> = SerialLinear::new(4).serialize(tileset);
-        let buffer = Bytes::copy_from_slice(cast_slice(bits.as_raw_slice()));
-
-        // Swap the nybbles of each byte
-        let mut wbuffer = BytesMut::with_capacity(buffer.len());
-        for &byte in buffer.iter() {
-            // swap the two nybbles
-            let wbyte = byte.rotate_left(4);
-            wbuffer.put_u8(wbyte);
-        }
-
-        wbuffer.freeze()
+        // Sprites are made of 8x8 cells ordered column by column
+        let tileset = split_cells(tileset, 8, CellOrder::Columns);
+        let bits: BitVec<u8, Msb0> = SerialLinear::high_bit_first(4).serialize(&tileset);
+        Bytes::copy_from_slice(bits.as_raw_slice())
     }
 }
 
 impl SerializeTileSet for ProfileNeoGeoPocket {
     /// Serialize the tileset in a NeoGeo Pocket compatible layout
     fn serialize(&self, tileset: &TileSet) -> Bytes {
-        let bits: BitVec<u16, Lsb0> = SerialLinear::new(2).serialize(tileset);
-        Bytes::copy_from_slice(cast_slice(bits.as_raw_slice()))
+        // Each row is a little-endian word with the leftmost pixel in the highest bits
+        let bits: BitVec<u8, Msb0> = SerialLinear::high_bit_first(2).serialize(tileset);
+        bits.as_raw_slice()
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .flat_map(|&[left, right]| [right, left])
+            .collect()
     }
 }
 
 impl SerializeTileSet for ProfileNeoGeo {
-    /// Serialize the tileset in a NeoGeo compatible layout
+    /// Serialize the tileset in a NeoGeo compatible layout.
+    ///
+    /// The C ROM pair is interleaved byte by byte: even bytes belong to C1
+    /// (planes 0 and 1) and odd bytes belong to C2 (planes 2 and 3).
     fn serialize(&self, tileset: &TileSet) -> Bytes {
-        todo!()
+        const MASK: [u8; 4] = [0b0001, 0b0100, 0b0010, 0b1000];
+
+        // Each 16x16 tile is made of four 8x8 blocks: the right half then the left half
+        let tileset = split_cells(tileset, 8, CellOrder::RevColumns);
+
+        // `Msb0` because the leftmost pixel must end up in the lowest bit
+        let mut bits = BitVec::<u8, Msb0>::with_capacity(tileset.pixel_count() * 4);
+        for tile in tileset.0.iter() {
+            for (row, mask) in iproduct!(tile.0.rows(), MASK) {
+                bits.extend(row.iter().map(|&pix| pix & mask != 0));
+            }
+        }
+        Bytes::copy_from_slice(bits.as_raw_slice())
     }
+}
+
+// MARK: Cells
+
+/// Order in which the hardware reads the cells of a large sprite
+#[derive(PartialEq, Eq)]
+#[allow(dead_code)]
+enum CellOrder {
+    /// Row by row, from left to right
+    Rows,
+
+    /// Row by row, from right to left
+    RevRows,
+
+    /// Column by column, from left to right
+    Columns,
+
+    /// Column by column, from right to left
+    RevColumns,
+}
+
+/// Split each tile into square cells of `size` pixels.
+/// Tiles which are already the size of a cell are left as is.
+fn split_cells(tileset: &TileSet, size: usize, order: CellOrder) -> TileSet {
+    let mut cells = Vec::with_capacity(tileset.pixel_count() / (size * size));
+
+    // TODO: encode tiles size into the tileset directly
+    let (height, width) = tileset.0[0].0.dim();
+    let [rows, columns] = [height / size, width / size];
+
+    // The last range of each product varies the fastest
+    match order {
+        CellOrder::Rows => {
+            for (tile, row, column) in iproduct!(tileset.0.iter(), 0..rows, 0..columns) {
+                cells.push(extract_cell(tile, size, columns, column, row));
+            }
+        }
+        CellOrder::RevRows => {
+            for (tile, row, column) in iproduct!(tileset.0.iter(), 0..rows, (0..columns).rev()) {
+                cells.push(extract_cell(tile, size, columns, column, row));
+            }
+        }
+        CellOrder::Columns => {
+            for (tile, column, row) in iproduct!(tileset.0.iter(), 0..columns, 0..rows) {
+                cells.push(extract_cell(tile, size, columns, column, row));
+            }
+        }
+        CellOrder::RevColumns => {
+            for (tile, column, row) in iproduct!(tileset.0.iter(), (0..columns).rev(), 0..rows) {
+                cells.push(extract_cell(tile, size, columns, column, row));
+            }
+        }
+    }
+
+    TileSet::new(cells)
+}
+
+/// Extract the cell at the given position, column 0 is the leftmost
+#[inline]
+fn extract_cell(tile: &Tile, size: usize, columns: usize, column: usize, row: usize) -> Tile {
+    // The rows of a tile are mirrored: the leftmost column is stored last
+    let x = (columns - 1 - column) * size;
+    let y = row * size;
+    Tile(tile.0.slice(s![y..y + size, x..x + size]).to_shared())
 }
 
 // MARK: Strategies
@@ -182,7 +260,7 @@ impl SerializeTileSet for ProfileNeoGeo {
  *
  * In 2bpp, SerialRowSplit and SerialInterleave are identical.
  *
- * `Tile::new` mirrors the rows, so pixels are visited from right to left.
+ * `Tile::new` mirrors the rows, so planar strategies visit pixels from right to left.
  * With `Lsb0`, the leftmost pixel of a planar row thus ends up in the highest bit.
  */
 
@@ -206,19 +284,25 @@ struct SerialMono;
 
 /// **Packed pixels**: all the bits of a pixel are contiguous, there are no bitplanes.
 ///
-/// The bits of each pixel are pushed from the lowest to the highest,
-/// and the pixels of a row are pushed from right to left.
+/// The pixels of a row are pushed from left to right (pixel 0 is the leftmost).
+/// The order of the bits must match the `BitOrder` of the output, otherwise the
+/// bits of each color index would be reversed:
 ///
 /// ```text
-/// 4bpp: [pixel 7: b0 b1 b2 b3] [pixel 6: b0 b1 b2 b3] ... [pixel 0: b0 b1 b2 b3]
+/// low_bit_first  + Lsb0: pixel 0 in the lowest bits of the first byte
+/// high_bit_first + Msb0: pixel 0 in the highest bits of the first byte
 /// ```
 ///
-/// Formats for: Virtual Boy, NeoGeo Pocket (2bpp), WonderSwan Color, MegaDrive (4bpp),
-/// Super Famicom Mode 7 (8bpp).
-/// They differ by the order of the pixels and of the bits within a pixel.
+/// Formats for:
+/// - `low_bit_first`: Virtual Boy (2bpp), Super Famicom Mode 7 (8bpp)
+/// - `high_bit_first`: WonderSwan Color, MegaDrive (4bpp),
+///   NeoGeo Pocket (2bpp, with the two bytes of each row swapped)
 struct SerialLinear {
     /// How many bits are used to define a pixel
     bits_per_pixel: usize,
+
+    /// Push the highest bit of each pixel first
+    high_bit_first: bool,
 }
 
 /// **Planar, split over the whole tileset**: plane 0 of every tile,
@@ -284,10 +368,22 @@ struct SerialInterleave {
 }
 
 impl SerialLinear {
-    /// Define linear layout serialization
+    /// Define linear layout serialization, to use with `Lsb0`
     #[inline]
-    const fn new(bits_per_pixel: usize) -> Self {
-        Self { bits_per_pixel }
+    const fn low_bit_first(bits_per_pixel: usize) -> Self {
+        Self {
+            bits_per_pixel,
+            high_bit_first: false,
+        }
+    }
+
+    /// Define linear layout serialization, to use with `Msb0`
+    #[inline]
+    const fn high_bit_first(bits_per_pixel: usize) -> Self {
+        Self {
+            bits_per_pixel,
+            high_bit_first: true,
+        }
     }
 }
 
@@ -357,13 +453,25 @@ where
         // The serialization to produce
         let mut serial = BitVec::<T, O>::with_capacity(tileset.pixel_count() * self.bits_per_pixel);
 
-        // iterate over each tile
-        for tile in tileset.0.iter() {
-            // iterate over each pixel of the tile
-            for &pix in tile.0.iter() {
-                // for each bit composing the pixel store it
-                for bit in 0..self.bits_per_pixel {
-                    serial.push(pix & (1 << bit) != 0);
+        // rows are mirrored, so they are reversed to go from left to right
+        if self.high_bit_first {
+            for tile in tileset.0.iter() {
+                for row in tile.0.rows() {
+                    for &pix in row.iter().rev() {
+                        for bit in (0..self.bits_per_pixel).rev() {
+                            serial.push(pix & (1 << bit) != 0);
+                        }
+                    }
+                }
+            }
+        } else {
+            for tile in tileset.0.iter() {
+                for row in tile.0.rows() {
+                    for &pix in row.iter().rev() {
+                        for bit in 0..self.bits_per_pixel {
+                            serial.push(pix & (1 << bit) != 0);
+                        }
+                    }
                 }
             }
         }

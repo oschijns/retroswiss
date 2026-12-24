@@ -337,7 +337,7 @@ impl Palette {
 
         // Allocate a new tile
         let (w, h) = img.dimensions();
-        let mut tile = Array2::zeros((w as Ix, h as Ix));
+        let mut tile = Array2::zeros((h as Ix, w as Ix));
 
         // iterate over each pixel of the input image
         for (out, pixel) in tile.iter_mut().zip(img.pixels()) {
