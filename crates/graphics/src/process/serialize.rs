@@ -165,7 +165,7 @@ impl SerializeTileSet for ProfileNeoGeo {
 
         // `Msb0` because the leftmost pixel must end up in the lowest bit
         let mut bits = BitVec::<u8, Msb0>::with_capacity(tileset.pixel_count() * 4);
-        for tile in tileset.0.iter() {
+        for tile in tileset.tiles.iter() {
             for (row, mask) in iproduct!(tile.0.rows(), MASK) {
                 bits.extend(row.iter().map(|&pix| pix & mask != 0));
             }
@@ -198,35 +198,38 @@ enum CellOrder {
 fn split_cells(tileset: &TileSet, size: usize, order: CellOrder) -> TileSet {
     let mut cells = Vec::with_capacity(tileset.pixel_count() / (size * size));
 
-    // TODO: encode tiles size into the tileset directly
-    let (height, width) = tileset.0[0].0.dim();
+    // Get the width and height of each individual tile
+    let width = tileset.size.width();
+    let height = tileset.size.height();
     let [rows, columns] = [height / size, width / size];
 
     // The last range of each product varies the fastest
     match order {
         CellOrder::Rows => {
-            for (tile, row, column) in iproduct!(tileset.0.iter(), 0..rows, 0..columns) {
+            for (tile, row, column) in iproduct!(tileset.tiles.iter(), 0..rows, 0..columns) {
                 cells.push(extract_cell(tile, size, columns, column, row));
             }
         }
         CellOrder::RevRows => {
-            for (tile, row, column) in iproduct!(tileset.0.iter(), 0..rows, (0..columns).rev()) {
+            for (tile, row, column) in iproduct!(tileset.tiles.iter(), 0..rows, (0..columns).rev())
+            {
                 cells.push(extract_cell(tile, size, columns, column, row));
             }
         }
         CellOrder::Columns => {
-            for (tile, column, row) in iproduct!(tileset.0.iter(), 0..columns, 0..rows) {
+            for (tile, column, row) in iproduct!(tileset.tiles.iter(), 0..columns, 0..rows) {
                 cells.push(extract_cell(tile, size, columns, column, row));
             }
         }
         CellOrder::RevColumns => {
-            for (tile, column, row) in iproduct!(tileset.0.iter(), (0..columns).rev(), 0..rows) {
+            for (tile, column, row) in iproduct!(tileset.tiles.iter(), (0..columns).rev(), 0..rows)
+            {
                 cells.push(extract_cell(tile, size, columns, column, row));
             }
         }
     }
 
-    TileSet::new(cells)
+    TileSet::new(tileset.size, cells)
 }
 
 /// Extract the cell at the given position, column 0 is the leftmost
@@ -431,7 +434,7 @@ where
         let mut serial = BitVec::<T, O>::with_capacity(tileset.pixel_count());
 
         // iterate over each tile
-        for tile in tileset.0.iter() {
+        for tile in tileset.tiles.iter() {
             // iterate over each pixel of the tile
             for &pix in tile.0.iter() {
                 // Simply store whenever the pixel is OFF or ON
@@ -455,7 +458,7 @@ where
 
         // rows are mirrored, so they are reversed to go from left to right
         if self.high_bit_first {
-            for tile in tileset.0.iter() {
+            for tile in tileset.tiles.iter() {
                 for row in tile.0.rows() {
                     for &pix in row.iter().rev() {
                         for bit in (0..self.bits_per_pixel).rev() {
@@ -465,7 +468,7 @@ where
                 }
             }
         } else {
-            for tile in tileset.0.iter() {
+            for tile in tileset.tiles.iter() {
                 for row in tile.0.rows() {
                     for &pix in row.iter().rev() {
                         for bit in 0..self.bits_per_pixel {
@@ -495,7 +498,7 @@ where
             let mask = 1 << plane;
 
             // iterate over each tile
-            for tile in tileset.0.iter() {
+            for tile in tileset.tiles.iter() {
                 // iterate over each pixel of the tile
                 for &pix in tile.0.iter() {
                     // Store the bit of the bitplane
@@ -519,7 +522,7 @@ where
         let mut serial = BitVec::<T, O>::with_capacity(tileset.pixel_count() * self.bits_per_pixel);
 
         // iterate over each tile
-        for tile in tileset.0.iter() {
+        for tile in tileset.tiles.iter() {
             // for each bitplane to serialize
             for plane in 0..self.bits_per_pixel {
                 let mask = 1 << plane;
@@ -547,7 +550,7 @@ where
         let mut serial = BitVec::<T, O>::with_capacity(tileset.pixel_count() * self.bits_per_pixel);
 
         // iterate over each tile
-        for tile in tileset.0.iter() {
+        for tile in tileset.tiles.iter() {
             for row in tile.0.rows() {
                 // for each bitplane to serialize
                 for plane in 0..self.bits_per_pixel {
@@ -577,7 +580,7 @@ where
         let mut serial = BitVec::<T, O>::with_capacity(tileset.pixel_count() * self.bits_per_pixel);
 
         // iterate over each tile
-        for tile in tileset.0.iter() {
+        for tile in tileset.tiles.iter() {
             // for each bitplane to serialize
             for plane_pair in (0..self.bits_per_pixel).step_by(2) {
                 for row in tile.0.rows() {
@@ -681,9 +684,9 @@ mod tests {
         sprite_size: Option<&str>,
         tiles: Vec<Tile>,
     ) -> Bytes {
-        Profile::new(system, kind, bitplane, sprite_size)
-            .expect("valid profile")
-            .serialize(&TileSet::new(tiles))
+        let profile = Profile::new(system, kind, bitplane, sprite_size).expect("valid profile");
+
+        profile.serialize(&TileSet::new(profile.tile_size(), tiles))
     }
 
     /// Compare the serialized data with the expected data.

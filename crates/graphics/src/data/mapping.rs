@@ -27,7 +27,7 @@ impl CharacterMapping {
         let mut out = HashMap::with_capacity(count);
         for range in ranges.iter() {
             for i in range.start..range.end {
-                let c = dimensions.index_to_coords_16(i);
+                let c = dimensions.map_size.index_to_vec2(i);
                 out.insert(c, range.target + (i - range.start));
             }
         }

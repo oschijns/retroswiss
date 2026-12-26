@@ -25,7 +25,7 @@ impl Builder {
         let dims = ImgTileDim::from_img(img.dimensions(), tile_size);
 
         // Create a container to store index data
-        let mut tile_map = Array2::<TileData>::default(dims.ndarray_dim());
+        let mut tile_map = Array2::<TileData>::default(dims.map_size.ndarray_dim());
 
         // Push errors into this list
         let mut errors = Vec::<(Coords, TileError)>::new();
@@ -34,11 +34,11 @@ impl Builder {
         for index in 0..dims.tiles_count() {
             match self.process_one_tile(img, &mut pal, dims, index) {
                 Ok(tile_data) => {
-                    let ix2 = dims.index_to_ix2(index);
+                    let ix2 = dims.map_size.index_to_ix2(index);
                     tile_map[ix2] = tile_data;
                 }
                 Err(tile_error) => {
-                    let coords = dims.index_to_coords_16(index);
+                    let coords = dims.map_size.index_to_vec2(index);
                     errors.push((coords, tile_error));
                 }
             }
@@ -125,9 +125,8 @@ impl Builder {
         index: usize,
     ) -> Result<(), TileError> {
         // The requested index must be valid
-        let [ix, iy] = coords;
-        if !dims.contains_16(ix, iy) {
-            return Err(TileError::OutOfBound(ix, iy));
+        if !dims.contains(coords) {
+            return Err(TileError::OutOfBound(coords));
         }
 
         // Check that the requested position is valid
@@ -137,7 +136,7 @@ impl Builder {
         }
 
         // Extract a sub part of the image
-        let [px, py, sx, sy] = dims.get_img_view(ix as usize, iy as usize);
+        let [px, py, sx, sy] = dims.get_img_view(coords);
         let sub_img = img.view(px, py, sx, sy);
 
         // Try to convert the sub portion of the image into a tile

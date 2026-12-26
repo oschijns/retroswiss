@@ -14,29 +14,38 @@ pub struct Tile(pub(crate) ArcArray2<Pix>);
 
 /// Tileset containing tiles
 #[derive(Debug, Clone)]
-pub struct TileSet(pub(crate) Arc<Vec<Tile>>);
+pub struct TileSet {
+    /// Width and height of each tile
+    pub(crate) size: TileSize,
+
+    /// List of tiles in the tileset
+    pub(crate) tiles: Arc<Vec<Tile>>,
+}
 
 impl TileSet {
     /// Create a new tileset from raw data
     #[inline]
-    pub fn new(data: Vec<Tile>) -> Self {
-        Self(Arc::new(data))
+    pub fn new(size: TileSize, data: Vec<Tile>) -> Self {
+        Self {
+            size,
+            tiles: Arc::new(data),
+        }
     }
 
     /// Get the number of tiles in this tileset
     #[inline]
     pub fn count(&self) -> usize {
-        self.0.as_ref().len()
+        self.tiles.as_ref().len()
     }
 
     /// Get the total number of pixels in this tileset.
     /// This assumes that all tiles stored have the same size.
     #[inline]
     pub fn pixel_count(&self) -> usize {
-        if self.0.is_empty() {
+        if self.tiles.is_empty() {
             0
         } else {
-            self.count() * self.0.as_ref()[0].pixel_count()
+            self.count() * self.tiles.as_ref()[0].pixel_count()
         }
     }
 }

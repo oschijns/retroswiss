@@ -153,7 +153,7 @@ impl Builder {
             tileset.push(tile.clone());
         }
 
-        TileSet::new(tileset)
+        TileSet::new(self.config.tile_size, tileset)
     }
 
     /// Process one entry of the input stack and generate an output entry
@@ -199,8 +199,7 @@ impl Builder {
                 Ok(Some(OutputEntry::new(entry, image)))
             }
             InputImage::TiledMap(map) => {
-                let ([metatile_width, metatile_height], layers) =
-                    self.process_tiled_map(map, entry.palette.clone())?;
+                let (metatile_size, layers) = self.process_tiled_map(map, entry.palette.clone())?;
 
                 // Encode the layers for the target system
                 let layers = layers
@@ -214,8 +213,7 @@ impl Builder {
                     })
                     .collect();
                 let image = OutputImage::TiledMap {
-                    metatile_width,
-                    metatile_height,
+                    metatile_size,
                     layers,
                 };
                 Ok(Some(OutputEntry::new(entry, image)))

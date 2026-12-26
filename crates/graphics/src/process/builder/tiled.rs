@@ -9,12 +9,13 @@
 use super::*;
 use crate::{
     data::{
+        coords::{Coords, ImgSize, TileMapSize, TileSize},
         palette::Palette,
         tilemap::{TileData, TileMap},
     },
     output_stack::tiled::TiledError,
 };
-use ::tiled::{ChunkData, Layer, LayerType, Map, Orientation, TileLayer, Tileset};
+use ::tiled::{ChunkData, Layer, LayerType, Map, Orientation, TileId, TileLayer, Tileset};
 use ndarray::{Array2, s};
 use retroswiss_common::image::{self, GenericImageView as _, Rgba, RgbaImage, imageops};
 use std::{collections::hash_map::Entry, path::PathBuf};
@@ -45,16 +46,16 @@ impl Builder {
         &mut self,
         tileset: &Tileset,
         palette: Palette,
-    ) -> Result<Vec<(u32, TileMap)>, TiledError> {
-        let size = [tileset.tile_width, tileset.tile_height];
-        self.check_metatile_size(size)?;
+    ) -> Result<Vec<(TileId, TileMap)>, TiledError> {
+        let tile_size = TileSize::from_img((tileset.tile_width, tileset.tile_height));
+        self.check_metatile_size(tile_size)?;
 
         // Single image tilesets have contiguous IDs,
         // image collections only define the tiles listed.
-        let ids: Vec<u32> = if tileset.image.is_some() {
+        let ids: Vec<TileId> = if tileset.image.is_some() {
             (0..tileset.tilecount).collect()
         } else {
-            let mut ids: Vec<u32> = tileset.tiles().map(|(id, _)| id).collect();
+            let mut ids: Vec<TileId> = tileset.tiles().map(|(id, _)| id).collect();
             ids.sort_unstable();
             ids
         };
@@ -65,7 +66,7 @@ impl Builder {
 
         for id in ids {
             let img = images.tile_image(tileset, id)?;
-            check_image_size(tileset, id, &img, size)?;
+            check_image_size(tileset, id, &img, tile_size)?;
             match self.process(&img, palette.clone()) {
                 Ok(tiles) => out.push((id, tiles)),
                 Err(err) => errors.push((format!("tile {id}"), err)),
@@ -85,12 +86,12 @@ impl Builder {
         &mut self,
         map: &Map,
         palette: Palette,
-    ) -> Result<([u16; 2], Vec<LayerTiles>), TiledError> {
+    ) -> Result<(Coords, Vec<LayerTiles>), TiledError> {
         if map.orientation != Orientation::Orthogonal {
             return Err(TiledError::Orientation(map.orientation));
         }
-        let size = [map.tile_width, map.tile_height];
-        let meta = self.check_metatile_size(size)?;
+        let tile_size = TileSize::from_img((map.tile_width, map.tile_height));
+        let meta = self.check_metatile_size(tile_size)?;
 
         // Gather the tile layers, including the ones nested in groups
         let mut tile_layers = Vec::new();
@@ -105,7 +106,8 @@ impl Builder {
         for (name, visible, layer) in tile_layers {
             let [x0, y0, width, height] = layer_bounds(&layer);
             let (width, height) = (width as usize, height as usize);
-            let mut data = Array2::<TileData>::default((width * meta[0], height * meta[1]));
+            let mut data =
+                Array2::<TileData>::default((width * meta.width(), height * meta.height()));
 
             for (cy, cx) in (0..height).flat_map(|y| (0..width).map(move |x| (y, x))) {
                 let (x, y) = (x0 + cx as i32, y0 + cy as i32);
@@ -116,7 +118,7 @@ impl Builder {
                 let metatile = match cells.entry(key) {
                     Entry::Occupied(entry) => entry.into_mut(),
                     Entry::Vacant(entry) => {
-                        let img = cell_image(map, &mut images, key, size)?;
+                        let img = cell_image(map, &mut images, key, tile_size)?;
                         match self.process(&img, palette.clone()) {
                             Ok(tiles) => entry.insert(Some(tiles)),
                             // Empty cells cannot be represented if the palette
@@ -132,8 +134,10 @@ impl Builder {
                 };
 
                 if let Some(metatile) = metatile {
-                    let (px, py) = (cx * meta[0], cy * meta[1]);
-                    data.slice_mut(s![px..px + meta[0], py..py + meta[1]])
+                    let mx = meta.width();
+                    let my = meta.height();
+                    let (px, py) = (cx * mx, cy * my);
+                    data.slice_mut(s![px..px + mx, py..py + my])
                         .assign(&metatile.0);
                 }
             }
@@ -147,7 +151,7 @@ impl Builder {
         }
 
         if errors.is_empty() {
-            Ok(([meta[0] as u16, meta[1] as u16], out))
+            Ok((meta, out))
         } else {
             Err(TiledError::Tiles(errors))
         }
@@ -155,19 +159,15 @@ impl Builder {
 
     /// Check that a Tiled tile can be split into hardware tiles.
     /// Returns the size of the metatile in hardware tiles.
-    fn check_metatile_size(&self, [width, height]: [u32; 2]) -> Result<[usize; 2], TiledError> {
-        let hw = self.config.tile_size;
-        if width == 0
-            || height == 0
-            || !width.is_multiple_of(hw.width())
-            || !height.is_multiple_of(hw.height())
-        {
-            return Err(TiledError::TileSize(width, height, hw));
+    fn check_metatile_size(&self, meta_size: ImgSize) -> Result<TileMapSize, TiledError> {
+        let hardware = self.config.tile_size;
+        if !meta_size.is_multiple_of(hardware) {
+            return Err(TiledError::TileSize {
+                actual: meta_size,
+                hardware,
+            });
         }
-        Ok([
-            (width / hw.width()) as usize,
-            (height / hw.height()) as usize,
-        ])
+        Ok(meta_size / hardware)
     }
 }
 
@@ -224,14 +224,18 @@ fn cell_image(
     map: &Map,
     images: &mut ImageCache,
     key: CellKey,
-    [width, height]: [u32; 2],
+    tile_size: TileSize,
 ) -> Result<RgbaImage, TiledError> {
     let Some((tileset_index, id, flip_h, flip_v, flip_d)) = key else {
         // Empty cell, filled with the background color of the map (if any)
         let fill = map.background_color.map_or(Rgba([0, 0, 0, 0]), |c| {
             Rgba([c.red, c.green, c.blue, c.alpha])
         });
-        return Ok(RgbaImage::from_pixel(width, height, fill));
+        return Ok(RgbaImage::from_pixel(
+            tile_size.x32(),
+            tile_size.y32(),
+            fill,
+        ));
     };
     let tileset = &map.tilesets()[tileset_index];
     let mut img = images.tile_image(tileset, id)?;
@@ -247,7 +251,7 @@ fn cell_image(
         imageops::flip_vertical_in_place(&mut img);
     }
 
-    check_image_size(tileset, id, &img, [width, height])?;
+    check_image_size(tileset, id, &img, tile_size)?;
     Ok(img)
 }
 
@@ -256,19 +260,17 @@ fn check_image_size(
     tileset: &Tileset,
     id: u32,
     img: &RgbaImage,
-    [expected_width, expected_height]: [u32; 2],
+    expected: ImgSize,
 ) -> Result<(), TiledError> {
-    let (width, height) = img.dimensions();
-    if (width, height) == (expected_width, expected_height) {
+    let actual = ImgSize::from_img(img.dimensions());
+    if actual == expected {
         Ok(())
     } else {
         Err(TiledError::SizeMismatch {
             tileset: tileset.name.clone(),
             id,
-            width,
-            height,
-            expected_width,
-            expected_height,
+            actual,
+            expected,
         })
     }
 }

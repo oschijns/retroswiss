@@ -5,7 +5,12 @@ pub mod animation;
 pub mod tiled;
 
 use crate::{
-    data::{coords::Coords, palette::PaletteUseError, tilemap::TileData, tileset::TileSet},
+    data::{
+        coords::{Coords, TileMapSize},
+        palette::PaletteUseError,
+        tilemap::TileData,
+        tileset::TileSet,
+    },
     input_stack::InputEntry,
     output_stack::{
         animation::AnimationSet,
@@ -65,11 +70,8 @@ pub enum OutputImage {
 
     /// Output the tile layers of a Tiled map
     TiledMap {
-        /// Width of a Tiled tile in hardware tiles
-        metatile_width: u16,
-
-        /// Height of a Tiled tile in hardware tiles
-        metatile_height: u16,
+        /// Width and height of a Tiled tile in hardware tiles
+        metatile_size: TileMapSize,
 
         /// Tile layers in the order they appear in the map
         layers: Vec<OutLayer>,
@@ -204,8 +206,8 @@ pub struct TilesError(pub Vec<(Coords, TileError)>);
 impl fmt::Display for TilesError {
     /// Display the list of errors
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for ([x, y], error) in self.0.iter() {
-            writeln!(f, "({:>3}, {:>3}): {}", x, y, error)?;
+        for (coords, error) in self.0.iter() {
+            writeln!(f, "{}: {}", coords, error)?;
         }
         Ok(())
     }
@@ -224,8 +226,8 @@ pub enum TileError {
     DistinctOverflow,
 
     /// The requested tile position is out of the image
-    #[error("Requested tile position ({0:>3}, {1:>3}) is out of bound")]
-    OutOfBound(u16, u16),
+    #[error("Requested tile position {0} is out of bound")]
+    OutOfBound(Coords),
 
     /// The given index is out of the boundaries of the target tileset
     #[error("Given index 0x{0:0>2x} is already assigned")]

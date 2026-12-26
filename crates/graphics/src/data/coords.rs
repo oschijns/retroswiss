@@ -2,71 +2,178 @@
 
 use core::fmt;
 use ndarray::{Ix, Ix2};
+use std::ops::{Div, DivAssign, Mul, MulAssign};
 
-/// 2D coordinates
-pub type Coords = [u16; 2];
+/// Simple 2D vector composed of two unsigned integers
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub struct Vec2(pub [u16; 2]);
+
+/// 2D Coordinates
+pub type Coords = Vec2;
 
 /// Size of a tile in pixels
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TileSize {
-    /// Width in pixels
-    width: u16,
+pub type TileSize = Vec2;
 
-    /// Height in pixels
-    height: u16,
-}
+/// Size of an image in pixels
+pub type ImgSize = Vec2;
 
-/// Dimensions of an input image in tiles
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ImgTileDim {
-    /// Width in tiles
-    width_tiles: u16,
+/// Size of a tilemap in tiles
+pub type TileMapSize = Vec2;
 
-    /// Height in tiles
-    height_tiles: u16,
-
-    /// Size of an individual tile
-    tile_size: TileSize,
-}
-
-impl TileSize {
-    /// Tile size from width and height
+impl Vec2 {
+    /// Create a new 2D vector from two components
     #[inline]
-    pub const fn new(width: usize, height: usize) -> Self {
-        Self {
-            width: width as u16,
-            height: height as u16,
-        }
+    pub const fn new(x: usize, y: usize) -> Self {
+        Self([x as u16, y as u16])
     }
 
-    /// Width of a tile in pixels
     #[inline]
-    pub const fn width(self) -> u32 {
-        self.width as u32
+    pub const fn from_img(dim: (u32, u32)) -> Self {
+        Self([dim.0 as u16, dim.1 as u16])
     }
 
-    /// Height of a tile in pixels
+    /// X-coordinate
     #[inline]
-    pub const fn height(self) -> u32 {
-        self.height as u32
+    pub const fn x(self) -> usize {
+        self.0[0] as usize
+    }
+
+    /// Y-coordinate
+    #[inline]
+    pub const fn y(self) -> usize {
+        self.0[1] as usize
+    }
+
+    /// X-coordinate as 32-bits integer
+    #[inline]
+    pub const fn x32(self) -> u32 {
+        self.0[0] as u32
+    }
+
+    /// Y-coordinate as 32-bits integer
+    #[inline]
+    pub const fn y32(self) -> u32 {
+        self.0[1] as u32
+    }
+
+    /// Width of something
+    #[inline]
+    pub const fn width(self) -> usize {
+        self.0[0] as usize
+    }
+
+    /// Height of something
+    #[inline]
+    pub const fn height(self) -> usize {
+        self.0[1] as usize
+    }
+
+    /// Dimensions of a 2D image
+    #[inline]
+    pub const fn img_dim(self) -> (u32, u32) {
+        (self.0[0] as u32, self.0[1] as u32)
     }
 
     /// Get the matrix dimension to use to store the tile pixel data.
     /// Pixels are stored row by row: axis 0 is `y`, axis 1 is `x`.
     #[inline]
     pub fn ndarray_dim(self) -> Ix2 {
-        Ix2(self.height as Ix, self.width as Ix)
+        Ix2(self.0[1] as Ix, self.0[0] as Ix)
     }
+
+    /// Return true if the coordinates selected is within bound
+    #[inline]
+    pub fn contains(self, coords: Self) -> bool {
+        (coords.0[0] < self.0[0]) && (coords.0[1] < self.0[1])
+    }
+
+    /// Return true if current vector is a multiple of other along both axis
+    #[inline]
+    pub fn is_multiple_of(self, other: Self) -> bool {
+        self.0[0].is_multiple_of(other.0[0]) && self.0[1].is_multiple_of(other.0[1])
+    }
+
+    /// Convert index into 2D coordinates
+    #[inline]
+    pub fn index_to_coords(self, index: usize) -> [usize; 2] {
+        let width = self.width();
+        [index % width, index / width]
+    }
+
+    /// Convert index into 2D coordinates for ndarray matrix
+    #[inline]
+    pub fn index_to_ix2(self, index: usize) -> Ix2 {
+        let [x, y] = self.index_to_coords(index);
+        Ix2(x, y)
+    }
+
+    /// Convert index into 2D coordinates encoded over 16-bits
+    #[inline]
+    pub fn index_to_vec2(self, index: usize) -> Self {
+        let [x, y] = self.index_to_coords(index);
+        Self::new(x, y)
+    }
+}
+
+impl Mul for Vec2 {
+    type Output = Vec2;
+
+    #[inline]
+    fn mul(self, other: Self) -> Self::Output {
+        Self([self.0[0] * other.0[0], self.0[1] * other.0[1]])
+    }
+}
+
+impl MulAssign for Vec2 {
+    #[inline]
+    fn mul_assign(&mut self, other: Self) {
+        self.0[0] *= other.0[0];
+        self.0[1] *= other.0[1];
+    }
+}
+
+impl Div for Vec2 {
+    type Output = Vec2;
+
+    #[inline]
+    fn div(self, other: Self) -> Self::Output {
+        Self([self.0[0] / other.0[0], self.0[1] / other.0[1]])
+    }
+}
+
+impl DivAssign for Vec2 {
+    #[inline]
+    fn div_assign(&mut self, other: Self) {
+        self.0[0] /= other.0[0];
+        self.0[1] /= other.0[1];
+    }
+}
+
+impl fmt::Display for Vec2 {
+    /// Print the tile coordinates
+    #[inline]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({}, {})", self.0[0], self.0[1])
+    }
+}
+
+/// Dimensions of an input image in tiles
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImgTileDim {
+    /// Number of tiles in width and height
+    pub map_size: TileMapSize,
+
+    /// Size of an individual tile
+    pub tile_size: TileSize,
 }
 
 impl ImgTileDim {
     /// Evaludate the number of tiles to process into an image.
     /// Provide the width and height of the image in pixels as well as the size of an individual tile.
     #[inline]
-    pub const fn new(width: usize, height: usize, tile_size: TileSize) -> Self {
+    pub const fn new(map_size: TileMapSize, tile_size: TileSize) -> Self {
         Self {
-            width_tiles: (width / tile_size.width as usize) as u16,
-            height_tiles: (height / tile_size.height as usize) as u16,
+            map_size,
             tile_size,
         }
     }
@@ -75,94 +182,35 @@ impl ImgTileDim {
     /// Provide the width and height of the image in pixels as well as the size of an individual tile.
     #[inline]
     pub const fn from_img(img_dim: (u32, u32), tile_size: TileSize) -> Self {
-        Self {
-            width_tiles: (img_dim.0 / tile_size.width as u32) as u16,
-            height_tiles: (img_dim.1 / tile_size.height as u32) as u16,
-            tile_size,
-        }
-    }
-
-    /// Get width in tiles
-    #[inline]
-    pub const fn width_in_tiles(self) -> usize {
-        self.width_tiles as usize
-    }
-
-    /// Get height in tiles
-    #[inline]
-    pub const fn height_in_tiles(self) -> usize {
-        self.height_tiles as usize
+        Self::new(TileMapSize::from_img(img_dim), tile_size)
     }
 
     /// Get the number of tiles to iterate over in this image
     #[inline]
     pub const fn tiles_count(self) -> usize {
-        self.width_tiles as usize * self.height_tiles as usize
+        self.map_size.width() * self.map_size.height()
     }
 
     /// Return true if the coordinates selected is within bound
     #[inline]
-    pub fn contains(self, x: usize, y: usize) -> bool {
-        (x < self.width_tiles as usize) && (y < self.height_tiles as usize)
-    }
-
-    /// Return true if the coordinates selected is within bound
-    #[inline]
-    pub fn contains_16(self, x: u16, y: u16) -> bool {
-        (x < self.width_tiles) && (y < self.height_tiles)
-    }
-
-    /// Convert index into 2D coordinates
-    #[inline]
-    pub fn index_to_coords(self, index: usize) -> [usize; 2] {
-        let width = self.width_tiles as usize;
-        [index % width, index / width]
-    }
-
-    /// Convert index into 2D coordinates for ndarray matrix
-    #[inline]
-    pub fn index_to_ix2(self, index: usize) -> Ix2 {
-        let width = self.width_tiles as usize;
-        Ix2(index % width, index / width)
-    }
-
-    /// Convert index into 2D coordinates encoded over 16-bits
-    #[inline]
-    pub fn index_to_coords_16(self, index: usize) -> Coords {
-        let width = self.width_tiles as usize;
-        [(index % width) as u16, (index / width) as u16]
-    }
-
-    /// Get the matrix dimension to use to store the tile index data
-    #[inline]
-    pub fn ndarray_dim(self) -> Ix2 {
-        Ix2(self.width_tiles as Ix, self.height_tiles as Ix)
+    pub fn contains(self, coords: Coords) -> bool {
+        self.map_size.contains(coords)
     }
 
     /// Given the index of the tile along the X and Y axes, get the bounding box
     /// covering the tile in pixels so that it can be used directly with
     /// ImageBuffer::view method.
-    pub fn get_img_view(self, ix: usize, iy: usize) -> [u32; 4] {
-        let sx = self.tile_size.width as u32;
-        let sy = self.tile_size.height as u32;
-        let px = ix as u32 * sx;
-        let py = iy as u32 * sy;
-        [px, py, sx, sy]
+    pub fn get_img_view(self, coords: Coords) -> [u32; 4] {
+        let (sx, sy) = self.tile_size.img_dim();
+        let (ix, iy) = coords.img_dim();
+        [ix * sx, iy * sy, sx, sy]
     }
 
     /// While iterating over the image by index, get the coordinates
     /// to use to extract an image view.
     pub fn index_to_img_view(self, index: usize) -> [u32; 4] {
-        let [ix, iy] = self.index_to_coords(index);
-        self.get_img_view(ix, iy)
-    }
-}
-
-impl fmt::Display for TileSize {
-    /// Print the tile coordinates
-    #[inline]
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "({}, {}) pix²", self.width, self.height)
+        let coords = self.map_size.index_to_vec2(index);
+        self.get_img_view(coords)
     }
 }
 
@@ -170,10 +218,6 @@ impl fmt::Display for ImgTileDim {
     /// Print the tile coordinates
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "({}, {}) tiles² of {}",
-            self.width_tiles, self.height_tiles, self.tile_size
-        )
+        write!(f, "{} tiles² of {} pix²", self.map_size, self.tile_size)
     }
 }

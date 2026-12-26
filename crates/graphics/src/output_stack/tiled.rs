@@ -47,20 +47,24 @@ pub enum TiledError {
     Orientation(tiled::Orientation),
 
     /// The Tiled tile size must be a multiple of the hardware tile size
-    #[error("Tiled tile size ({0}, {1}) pix² is not a multiple of the hardware tile size {2}")]
-    TileSize(u32, u32, TileSize),
+    #[error(
+        "Tiled tile size {actual} pix² is not a multiple of the hardware tile size {hardware} pix²"
+    )]
+    TileSize {
+        /// Tiled provided tile size
+        actual: TileSize,
+
+        /// Target hardware tile size
+        hardware: TileSize,
+    },
 
     /// A tile does not have the expected size
-    #[error(
-        "Tile {id} of tileset `{tileset}` is ({width}, {height}) pix², expected ({expected_width}, {expected_height}) pix²"
-    )]
+    #[error("Tile {id} of tileset `{tileset}` is {actual} pix², expected {expected} pix²")]
     SizeMismatch {
         tileset: String,
         id: u32,
-        width: u32,
-        height: u32,
-        expected_width: u32,
-        expected_height: u32,
+        actual: TileSize,
+        expected: TileSize,
     },
 
     /// Failed to load the image referenced by a tileset
