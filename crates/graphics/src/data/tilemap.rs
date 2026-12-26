@@ -65,9 +65,20 @@ pub struct TileData {
 
     /// Flip horizontally and/or vertically
     pub flip: Flip,
+
+    /// Flag the tile as empty
+    pub empty: bool,
 }
 
 impl TileData {
+    /// Nothing is placed at this position
+    pub const EMPTY: Self = Self {
+        tile_index: 0,
+        palette_index: 0,
+        flip: Flip::None,
+        empty: true,
+    };
+
     /// Create a tile data
     #[inline]
     pub fn new(tile_index: usize, palette_index: usize, flip: Flip) -> Self {
@@ -75,6 +86,7 @@ impl TileData {
             tile_index: tile_index as u16,
             palette_index: palette_index as u16,
             flip,
+            empty: false,
         }
     }
 }
@@ -85,9 +97,8 @@ macro_rules! impl_flip {
             #[inline]
             pub fn $flip(self) -> Self {
                 Self {
-                    tile_index: self.tile_index,
-                    palette_index: self.palette_index,
                     flip: self.flip.$flip(),
+                    ..self
                 }
             }
         }

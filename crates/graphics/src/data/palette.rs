@@ -78,7 +78,7 @@ pub type WorkBuffer = Array2<u8>;
 /// Allocate a work buffer to process tiles
 #[inline]
 pub fn make_workbuffer(tile_size: TileSize) -> WorkBuffer {
-    Array2::zeros(tile_size.ndarray_dim())
+    Array2::zeros(tile_size.pixel_dim())
 }
 
 impl Palette {

@@ -4,15 +4,16 @@ use crate::{
     data::coords::TileSize,
     output_stack::{OutMap, TilesError},
 };
-use retroswiss_common::image::ImageError;
+use retroswiss_common::{Str, image::ImageError};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+use tiled::TileId;
 
 /// Tile from a Tiled tileset converted into hardware tiles (a metatile).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutMetaTile {
     /// Local ID of the tile in the Tiled tileset
-    pub id: u32,
+    pub id: TileId,
 
     /// Hardware tiles composing this tile
     pub map: OutMap,
@@ -59,29 +60,49 @@ pub enum TiledError {
     },
 
     /// A tile does not have the expected size
-    #[error("Tile {id} of tileset `{tileset}` is {actual} pix², expected {expected} pix²")]
+    #[error("{tile} is {actual} pix², expected {expected} pix²")]
     SizeMismatch {
-        tileset: String,
-        id: u32,
+        tile: TileOfTileSet,
         actual: TileSize,
         expected: TileSize,
     },
 
     /// Failed to load the image referenced by a tileset
-    #[error("Failed loading image {0}: {1}")]
-    Image(PathBuf, ImageError),
+    #[error("Failed loading image {path}: {error}")]
+    Image { path: PathBuf, error: ImageError },
 
     /// The tile referenced does not exist in the tileset
-    #[error("Tile {1} not found in tileset `{0}`")]
-    MissingTile(String, u32),
+    #[error("{0} is not found")]
+    MissingTile(TileOfTileSet),
 
     /// The tile referenced lies outside of the tileset image
-    #[error("Tile {1} of tileset `{0}` lies outside of its image")]
-    OutOfImage(String, u32),
+    #[error("{0} lies outside of its image")]
+    OutOfImage(TileOfTileSet),
 
     /// Errors encountered when converting tiles, along with their location
     #[error("{}", fmt_tiles_errors(.0))]
     Tiles(Vec<(String, TilesError)>),
+}
+
+/// Error related to a tile in a given tileset
+#[derive(thiserror::Error, Debug, Clone)]
+#[error("Tile {id} of tileset `{tileset}`")]
+pub struct TileOfTileSet {
+    /// Name of the Tiled tileset
+    pub tileset: Str,
+
+    /// ID of the tile
+    pub id: TileId,
+}
+
+impl TileOfTileSet {
+    #[inline]
+    pub fn new(tileset: String, id: TileId) -> Self {
+        Self {
+            tileset: tileset.into_boxed_str(),
+            id,
+        }
+    }
 }
 
 /// Format a list of tile errors with their location

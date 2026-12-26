@@ -624,7 +624,7 @@ mod tests {
     /// where `(0, 0)` is the top-left pixel.
     /// The matrix is filled in the same order as in `palette.rs`.
     fn tile(width: usize, height: usize, pixel: impl Fn(usize, usize) -> u8) -> Tile {
-        let mut data = Array2::zeros(TileSize::new(width, height).ndarray_dim());
+        let mut data = Array2::zeros(TileSize::new(width, height).pixel_dim());
         for (i, out) in data.iter_mut().enumerate() {
             *out = pixel(i % width, i / width);
         }

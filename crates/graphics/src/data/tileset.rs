@@ -63,7 +63,7 @@ impl Tile {
     /// Create a new empty tile
     #[inline]
     pub fn new_empty(tile_size: TileSize) -> Self {
-        Self(ArcArray2::zeros(tile_size.ndarray_dim()))
+        Self(ArcArray2::zeros(tile_size.pixel_dim()))
     }
 
     /// Get the number of pixels in this tile

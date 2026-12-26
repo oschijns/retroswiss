@@ -13,17 +13,53 @@ use crate::{
         palette::Palette,
         tilemap::{TileData, TileMap},
     },
-    output_stack::tiled::TiledError,
+    output_stack::tiled::{TileOfTileSet, TiledError},
 };
-use ::tiled::{ChunkData, Layer, LayerType, Map, Orientation, TileId, TileLayer, Tileset};
+use ::tiled::{ChunkData, Color, Layer, LayerType, Map, Orientation, TileId, TileLayer, Tileset};
+use itertools::iproduct;
 use ndarray::{Array2, s};
 use retroswiss_common::image::{self, GenericImageView as _, Rgba, RgbaImage, imageops};
 use std::{collections::hash_map::Entry, path::PathBuf};
 
 /// Identify a Tiled tile as placed on a map:
 /// (tileset index, tile ID, flip horizontal, flip vertical, flip diagonal).
-/// `None` represents an empty cell.
-type CellKey = Option<(usize, u32, bool, bool, bool)>;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct CellKey {
+    /// Index of the tileset
+    tileset: usize,
+
+    /// ID of the tile
+    tile_id: TileId,
+
+    /// Flip horizontal
+    flip_h: bool,
+
+    /// Flip vertical
+    flip_v: bool,
+
+    /// Flip diagonal
+    flip_d: bool,
+}
+
+impl CellKey {
+    /// Create a new cell key
+    #[inline]
+    const fn new(
+        tileset: usize,
+        tile_id: TileId,
+        flip_h: bool,
+        flip_v: bool,
+        flip_d: bool,
+    ) -> Self {
+        Self {
+            tileset,
+            tile_id,
+            flip_h,
+            flip_v,
+            flip_d,
+        }
+    }
+}
 
 /// Tile layer converted into hardware tiles
 pub(super) struct LayerTiles {
@@ -52,13 +88,15 @@ impl Builder {
 
         // Single image tilesets have contiguous IDs,
         // image collections only define the tiles listed.
-        let ids: Vec<TileId> = if tileset.image.is_some() {
-            (0..tileset.tilecount).collect()
+        let mut ids = Vec::with_capacity(tileset.tilecount as usize);
+        if tileset.image.is_some() {
+            ids.extend(0..tileset.tilecount);
         } else {
-            let mut ids: Vec<TileId> = tileset.tiles().map(|(id, _)| id).collect();
+            for (i, _) in tileset.tiles() {
+                ids.push(i);
+            }
             ids.sort_unstable();
-            ids
-        };
+        }
 
         let mut images = ImageCache::default();
         let mut out = Vec::with_capacity(ids.len());
@@ -99,41 +137,48 @@ impl Builder {
 
         // Each distinct cell is only converted once
         let mut images = ImageCache::default();
-        let mut cells = HashMap::<CellKey, Option<TileMap>>::new();
+        let mut cells = HashMap::<CellKey, TileMap>::new();
         let mut errors = Vec::new();
         let mut out = Vec::with_capacity(tile_layers.len());
 
         for (name, visible, layer) in tile_layers {
             let [x0, y0, width, height] = layer_bounds(&layer);
             let (width, height) = (width as usize, height as usize);
-            let mut data =
-                Array2::<TileData>::default((width * meta.width(), height * meta.height()));
+            // Cells without any tile are left as `empty`
+            let mut data = Array2::from_elem(
+                (width * meta.width(), height * meta.height()),
+                TileData::EMPTY,
+            );
 
-            for (cy, cx) in (0..height).flat_map(|y| (0..width).map(move |x| (y, x))) {
-                let (x, y) = (x0 + cx as i32, y0 + cy as i32);
-                let key = layer
-                    .get_tile(x, y)
-                    .map(|t| (t.tileset_index(), t.id(), t.flip_h, t.flip_v, t.flip_d));
+            for (cy, cx) in iproduct!(0..height, 0..width) {
+                let x = x0 + cx as i32;
+                let y = y0 + cy as i32;
+                if let Some(t) = layer.get_tile(x, y) {
+                    // construct a key to identify the tile
+                    let key = CellKey::new(t.tileset_index(), t.id(), t.flip_h, t.flip_v, t.flip_d);
 
-                let metatile = match cells.entry(key) {
-                    Entry::Occupied(entry) => entry.into_mut(),
-                    Entry::Vacant(entry) => {
-                        let img = cell_image(map, &mut images, key, tile_size)?;
-                        match self.process(&img, palette.clone()) {
-                            Ok(tiles) => entry.insert(Some(tiles)),
-                            // Empty cells cannot be represented if the palette
-                            // has no transparent color, leave the default tile.
-                            Err(_) if key.is_none() => entry.insert(None),
-                            Err(err) => {
-                                // Only report the first occurrence of an invalid tile
-                                errors.push((format!("layer `{name}` at ({x}, {y})"), err));
-                                entry.insert(None)
+                    // convert the Tiled tile into a hardware metatile
+                    // (necessary if the Tiled tile is larger than the target tile format)
+                    let metatile = match cells.entry(key) {
+                        Entry::Occupied(entry) => entry.into_mut(),
+                        Entry::Vacant(entry) => {
+                            let img = cell_image(map, &mut images, key, tile_size)?;
+                            match self.process(&img, palette.clone()) {
+                                Ok(tiles) => entry.insert(tiles),
+                                Err(err) => {
+                                    // Only report the first occurrence of an invalid tile.
+                                    // The placeholder is never output as an error is returned.
+                                    errors.push((format!("layer `{name}` at ({x}, {y})"), err));
+                                    entry.insert(TileMap::new(Array2::from_elem(
+                                        meta.ndarray_dim(),
+                                        TileData::EMPTY,
+                                    )))
+                                }
                             }
                         }
-                    }
-                };
+                    };
 
-                if let Some(metatile) = metatile {
+                    // Copy the metatile at its position in the layer (in hardware tiles)
                     let mx = meta.width();
                     let my = meta.height();
                     let (px, py) = (cx * mx, cy * my);
@@ -160,14 +205,14 @@ impl Builder {
     /// Check that a Tiled tile can be split into hardware tiles.
     /// Returns the size of the metatile in hardware tiles.
     fn check_metatile_size(&self, meta_size: ImgSize) -> Result<TileMapSize, TiledError> {
-        let hardware = self.config.tile_size;
-        if !meta_size.is_multiple_of(hardware) {
-            return Err(TiledError::TileSize {
+        if meta_size.is_multiple_of(self.config.tile_size) {
+            Ok(meta_size / self.config.tile_size)
+        } else {
+            Err(TiledError::TileSize {
                 actual: meta_size,
-                hardware,
-            });
+                hardware: self.config.tile_size,
+            })
         }
-        Ok(meta_size / hardware)
     }
 }
 
@@ -200,15 +245,20 @@ fn layer_bounds(layer: &TileLayer<'_>) -> [i32; 4] {
             if chunks.peek().is_none() {
                 return [0, 0, 0, 0];
             }
-            let (mut min_x, mut min_y) = (i32::MAX, i32::MAX);
-            let (mut max_x, mut max_y) = (i32::MIN, i32::MIN);
+            // Find the boundaries of a layer
+            let mut min_x = i32::MAX;
+            let mut max_x = i32::MIN;
+            let mut min_y = i32::MAX;
+            let mut max_y = i32::MIN;
+
             for (x, y) in chunks {
                 min_x = min_x.min(x);
                 min_y = min_y.min(y);
                 max_x = max_x.max(x);
                 max_y = max_y.max(y);
             }
-            let (cw, ch) = (ChunkData::WIDTH as i32, ChunkData::HEIGHT as i32);
+            let cw = ChunkData::WIDTH as i32;
+            let ch = ChunkData::HEIGHT as i32;
             [
                 min_x * cw,
                 min_y * ch,
@@ -226,32 +276,21 @@ fn cell_image(
     key: CellKey,
     tile_size: TileSize,
 ) -> Result<RgbaImage, TiledError> {
-    let Some((tileset_index, id, flip_h, flip_v, flip_d)) = key else {
-        // Empty cell, filled with the background color of the map (if any)
-        let fill = map.background_color.map_or(Rgba([0, 0, 0, 0]), |c| {
-            Rgba([c.red, c.green, c.blue, c.alpha])
-        });
-        return Ok(RgbaImage::from_pixel(
-            tile_size.x32(),
-            tile_size.y32(),
-            fill,
-        ));
-    };
-    let tileset = &map.tilesets()[tileset_index];
-    let mut img = images.tile_image(tileset, id)?;
+    let tileset = &map.tilesets()[key.tileset];
+    let mut img = images.tile_image(tileset, key.tile_id)?;
 
     // Tiled applies the diagonal flip first, then horizontal and vertical flips
-    if flip_d {
+    if key.flip_d {
         img = imageops::flip_horizontal(&imageops::rotate90(&img));
     }
-    if flip_h {
+    if key.flip_h {
         imageops::flip_horizontal_in_place(&mut img);
     }
-    if flip_v {
+    if key.flip_v {
         imageops::flip_vertical_in_place(&mut img);
     }
 
-    check_image_size(tileset, id, &img, tile_size)?;
+    check_image_size(tileset, key.tile_id, &img, tile_size)?;
     Ok(img)
 }
 
@@ -267,8 +306,7 @@ fn check_image_size(
         Ok(())
     } else {
         Err(TiledError::SizeMismatch {
-            tileset: tileset.name.clone(),
-            id,
+            tile: TileOfTileSet::new(tileset.name.clone(), id),
             actual,
             expected,
         })
@@ -287,58 +325,81 @@ impl ImageCache {
         match self.0.entry(img.source.clone()) {
             Entry::Occupied(entry) => Ok(entry.into_mut()),
             Entry::Vacant(entry) => {
-                let mut rgba = image::open(&img.source)
-                    .map_err(|err| TiledError::Image(img.source.clone(), err))?
-                    .to_rgba8();
+                match image::open(&img.source) {
+                    Ok(dyn_img) => {
+                        let mut rgba = dyn_img.to_rgba8();
 
-                // Apply the color key if one is specified
-                if let Some(key) = img.transparent_colour {
-                    for pix in rgba.pixels_mut() {
-                        if pix[0] == key.red && pix[1] == key.green && pix[2] == key.blue {
-                            pix[3] = 0;
+                        // Apply the color key if one is specified
+                        if let Some(key) = img.transparent_colour {
+                            for pix in rgba.pixels_mut() {
+                                if same_color(*pix, key) {
+                                    pix[3] = 0;
+                                }
+                            }
                         }
+                        Ok(entry.insert(rgba))
                     }
+                    Err(error) => Err(TiledError::Image {
+                        path: img.source.clone(),
+                        error,
+                    }),
                 }
-                Ok(entry.insert(rgba))
             }
         }
     }
 
     /// Extract the pixels of one tile from a tileset
     fn tile_image(&mut self, tileset: &Tileset, id: u32) -> Result<RgbaImage, TiledError> {
-        let out_of_image = || TiledError::OutOfImage(tileset.name.clone(), id);
+        let tile_error = || TileOfTileSet::new(tileset.name.clone(), id);
 
         // Tile from an image collection
         if let Some(tile) = tileset.get_tile(id)
             && let Some(img) = &tile.image
         {
             let sheet = self.load(img)?;
-            let [x, y, w, h] = match &tile.image_rect {
-                Some(r) => [r.x, r.y, r.width, r.height].map(|v| v.max(0) as u32),
-                None => [0, 0, sheet.width(), sheet.height()],
+            let [x, y, w, h] = if let Some(rect) = &tile.image_rect {
+                [
+                    rect.x as u32,
+                    rect.y as u32,
+                    rect.width as u32,
+                    rect.height as u32,
+                ]
+            } else {
+                [0, 0, sheet.width(), sheet.height()]
             };
-            return crop(sheet, [x, y, w, h]).ok_or_else(out_of_image);
+            return crop(sheet, [x, y, w, h]).ok_or_else(|| TiledError::OutOfImage(tile_error()));
         }
 
         // Tile from a single image tileset
-        let Some(img) = &tileset.image else {
-            return Err(TiledError::MissingTile(tileset.name.clone(), id));
-        };
-        if id >= tileset.tilecount || tileset.columns == 0 {
-            return Err(TiledError::MissingTile(tileset.name.clone(), id));
+        if let Some(img) = &tileset.image
+            && id < tileset.tilecount
+            && tileset.columns > 0
+        {
+            let sheet = self.load(img)?;
+            let col = id % tileset.columns;
+            let row = id / tileset.columns;
+            let w = tileset.tile_width;
+            let h = tileset.tile_height;
+            let x = tileset.margin + col * (w + tileset.spacing);
+            let y = tileset.margin + row * (h + tileset.spacing);
+            crop(sheet, [x, y, w, h]).ok_or_else(|| TiledError::OutOfImage(tile_error()))
+        } else {
+            Err(TiledError::MissingTile(tile_error()))
         }
-        let sheet = self.load(img)?;
-        let (col, row) = (id % tileset.columns, id / tileset.columns);
-        let (w, h) = (tileset.tile_width, tileset.tile_height);
-        let x = tileset.margin + col * (w + tileset.spacing);
-        let y = tileset.margin + row * (h + tileset.spacing);
-        crop(sheet, [x, y, w, h]).ok_or_else(out_of_image)
     }
 }
 
 /// Copy a sub part of an image, if it lies within the image
 fn crop(img: &RgbaImage, [x, y, w, h]: [u32; 4]) -> Option<RgbaImage> {
     let (width, height) = img.dimensions();
-    (x.checked_add(w)? <= width && y.checked_add(h)? <= height)
-        .then(|| img.view(x, y, w, h).to_image())
+    if x.checked_add(w)? <= width && y.checked_add(h)? <= height {
+        Some(img.view(x, y, w, h).to_image())
+    } else {
+        None
+    }
+}
+
+/// Check if a Tiled color is the same as an `image` color for a set of RGB values
+fn same_color(rgba: Rgba<u8>, tiled: Color) -> bool {
+    rgba[0] == tiled.red && rgba[1] == tiled.green && rgba[2] == tiled.blue
 }

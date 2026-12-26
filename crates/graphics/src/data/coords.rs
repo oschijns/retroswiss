@@ -74,10 +74,17 @@ impl Vec2 {
         (self.0[0] as u32, self.0[1] as u32)
     }
 
-    /// Get the matrix dimension to use to store the tile pixel data.
-    /// Pixels are stored row by row: axis 0 is `y`, axis 1 is `x`.
+    /// Get the matrix dimension to use to store a tile map.
+    /// Maps are indexed by `(x, y)`: axis 0 is `x`, axis 1 is `y`.
     #[inline]
     pub fn ndarray_dim(self) -> Ix2 {
+        Ix2(self.0[0] as Ix, self.0[1] as Ix)
+    }
+
+    /// Get the matrix dimension to use to store the pixels of a tile.
+    /// Pixels are stored row by row: axis 0 is `y`, axis 1 is `x`.
+    #[inline]
+    pub fn pixel_dim(self) -> Ix2 {
         Ix2(self.0[1] as Ix, self.0[0] as Ix)
     }
 
@@ -171,9 +178,9 @@ impl ImgTileDim {
     /// Evaludate the number of tiles to process into an image.
     /// Provide the width and height of the image in pixels as well as the size of an individual tile.
     #[inline]
-    pub const fn new(map_size: TileMapSize, tile_size: TileSize) -> Self {
+    pub fn new(img_size: ImgSize, tile_size: TileSize) -> Self {
         Self {
-            map_size,
+            map_size: img_size / tile_size,
             tile_size,
         }
     }
@@ -181,7 +188,7 @@ impl ImgTileDim {
     /// Evaludate the number of tiles to process into an image.
     /// Provide the width and height of the image in pixels as well as the size of an individual tile.
     #[inline]
-    pub const fn from_img(img_dim: (u32, u32), tile_size: TileSize) -> Self {
+    pub fn from_img(img_dim: (u32, u32), tile_size: TileSize) -> Self {
         Self::new(TileMapSize::from_img(img_dim), tile_size)
     }
 
