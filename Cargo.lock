@@ -1350,6 +1350,7 @@ name = "retroswiss-graphics"
 version = "0.0.1"
 dependencies = [
  "aseprite-loader",
+ "bitflags",
  "bitvec",
  "bytemuck",
  "bytes",

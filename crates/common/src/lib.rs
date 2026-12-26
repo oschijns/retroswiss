@@ -10,8 +10,12 @@ pub mod system;
 #[cfg(feature = "color-space")]
 pub mod color_space;
 
+/// Color parsing
 #[cfg(any(feature = "image", feature = "color-space"))]
 pub mod color;
+
+/// Simple path
+pub mod path;
 
 // re-export dependencies
 pub use anyhow;

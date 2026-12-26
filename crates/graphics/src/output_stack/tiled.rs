@@ -4,7 +4,7 @@ use crate::{
     data::coords::TileSize,
     output_stack::{OutMap, TilesError},
 };
-use retroswiss_common::{Str, image::ImageError};
+use retroswiss_common::{Str, image::ImageError, path::Path};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tiled::TileId;
@@ -19,14 +19,18 @@ pub struct OutMetaTile {
     pub map: OutMap,
 }
 
+impl OutMetaTile {
+    #[inline]
+    pub fn new(id: TileId, map: OutMap) -> Self {
+        Self { id, map }
+    }
+}
+
 /// Tile layer from a Tiled map converted into hardware tiles.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OutLayer {
-    /// Name of the layer (nested layers are named `group/layer`)
-    pub name: String,
-
-    /// Whether the layer (and all its parent groups) is visible in Tiled
-    pub visible: bool,
+    /// Path to the layer (nested layers are named `group/layer`)
+    pub path: Path,
 
     /// Position of the top-left corner of the layer (in Tiled tiles).
     /// Always zero for finite maps, may be negative for infinite maps.
@@ -38,6 +42,18 @@ pub struct OutLayer {
 
     /// Hardware tiles composing this layer
     pub map: OutMap,
+}
+
+impl OutLayer {
+    #[inline]
+    pub fn new(path: Path, origin: [i32; 2], map: OutMap) -> Self {
+        Self {
+            path,
+            origin_x: origin[0],
+            origin_y: origin[1],
+            map,
+        }
+    }
 }
 
 /// Error encountered when processing a Tiled file

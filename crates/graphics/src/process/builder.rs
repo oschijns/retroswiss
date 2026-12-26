@@ -104,15 +104,15 @@ impl Builder {
 
     /// Store a given tile at the specified index in the tileset
     /// This method assume the tile is in its default orientation
-    #[inline]
-    #[rustfmt::skip]
     fn set_tile(&mut self, index: usize, tile: Tile) {
         // Associate the index with the provided tile
         self.index_to_tile.insert(index, tile.clone());
 
         // Make it a bidirectional relationship
         self.tile_to_index.insert(tile.clone(), (index, Flip::None));
-        match self.config.flip {
+        #[rustfmt::skip]
+        #[allow(clippy::let_unit_value)]
+        let _ = match self.config.flip {
             Flip::None       => { /* nothing to do */ }
             Flip::Horizontal => { self.tile_to_index.insert(tile.flip_horizontal(), (index, Flip::Horizontal)); }
             Flip::Vertical   => { self.tile_to_index.insert(tile.flip_vertical  (), (index, Flip::Vertical  )); }
@@ -122,7 +122,7 @@ impl Builder {
                 self.tile_to_index.insert(tile.flip_vertical  (), (index, Flip::Vertical  ));
                 self.tile_to_index.insert(tile.flip_both      (), (index, Flip::Both      ));
             }
-        }
+        };
         // The slot is no longer vacant
         self.vacancy[index] = false;
     }
@@ -190,10 +190,7 @@ impl Builder {
                 // Encode the metatiles for the target system
                 let tiles = tiles
                     .iter()
-                    .map(|(id, tiles)| OutMetaTile {
-                        id: *id,
-                        map: encode_tiles(profile, tiles),
-                    })
+                    .map(|(id, tiles)| OutMetaTile::new(*id, encode_tiles(profile, tiles)))
                     .collect();
                 let image = OutputImage::TiledTileset { tiles };
                 Ok(Some(OutputEntry::new(entry, image)))
@@ -204,12 +201,12 @@ impl Builder {
                 // Encode the layers for the target system
                 let layers = layers
                     .into_iter()
-                    .map(|layer| OutLayer {
-                        name: layer.name,
-                        visible: layer.visible,
-                        origin_x: layer.origin[0],
-                        origin_y: layer.origin[1],
-                        map: encode_tiles(profile, &layer.tiles),
+                    .map(|layer| {
+                        OutLayer::new(
+                            layer.path,
+                            layer.origin,
+                            encode_tiles(profile, &layer.tiles),
+                        )
                     })
                     .collect();
                 let image = OutputImage::TiledMap {

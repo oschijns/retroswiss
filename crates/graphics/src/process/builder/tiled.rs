@@ -16,9 +16,13 @@ use crate::{
     output_stack::tiled::{TileOfTileSet, TiledError},
 };
 use ::tiled::{ChunkData, Color, Layer, LayerType, Map, Orientation, TileId, TileLayer, Tileset};
+use bitflags::bitflags;
 use itertools::iproduct;
-use ndarray::{Array2, s};
-use retroswiss_common::image::{self, GenericImageView as _, Rgba, RgbaImage, imageops};
+use ndarray::{Array2, Ix2};
+use retroswiss_common::{
+    image::{self, GenericImageView as _, Rgba, RgbaImage, imageops},
+    path::{MutPath, Path},
+};
 use std::{collections::hash_map::Entry, path::PathBuf};
 
 /// Identify a Tiled tile as placed on a map:
@@ -31,43 +35,52 @@ struct CellKey {
     /// ID of the tile
     tile_id: TileId,
 
-    /// Flip horizontal
-    flip_h: bool,
-
-    /// Flip vertical
-    flip_v: bool,
-
-    /// Flip diagonal
-    flip_d: bool,
+    /// Flip flags
+    flip: Flip,
 }
 
 impl CellKey {
     /// Create a new cell key
     #[inline]
-    const fn new(
-        tileset: usize,
-        tile_id: TileId,
-        flip_h: bool,
-        flip_v: bool,
-        flip_d: bool,
-    ) -> Self {
+    const fn new(tileset: usize, tile_id: TileId, flip: Flip) -> Self {
         Self {
             tileset,
             tile_id,
-            flip_h,
-            flip_v,
-            flip_d,
+            flip,
         }
+    }
+}
+
+bitflags! {
+    /// Flip flags for tiled tiles
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    struct Flip : u8 {
+        const DIAG = 0b001;
+        const HORI = 0b010;
+        const VERT = 0b100;
+    }
+}
+
+impl Flip {
+    pub fn new(flip_d: bool, flip_h: bool, flip_v: bool) -> Self {
+        let mut out = Self::empty();
+        if flip_d {
+            out |= Self::DIAG
+        }
+        if flip_h {
+            out |= Self::HORI
+        }
+        if flip_v {
+            out |= Self::VERT
+        }
+        out
     }
 }
 
 /// Tile layer converted into hardware tiles
 pub(super) struct LayerTiles {
-    /// Name of the layer
-    pub name: String,
-
-    /// Visibility of the layer
-    pub visible: bool,
+    /// Path to the layer
+    pub path: Path,
 
     /// Position of the top-left corner of the layer (in Tiled tiles)
     pub origin: [i32; 2],
@@ -118,8 +131,25 @@ impl Builder {
         }
     }
 
-    /// Process a Tiled map: each tile layer is converted into a tile map.
+    /// Process a Tiled map: each visible tile layer is converted into a tile map.
     /// Returns the size of a metatile in hardware tiles and the layers.
+    ///
+    /// Three units are used to measure positions and sizes:
+    /// - pixels: size of the images (`tile_size` is the size of a Tiled tile)
+    /// - cells: one cell of the map holds one Tiled tile
+    /// - hardware tiles: one cell covers `meta.width()` x `meta.height()` of them
+    ///
+    /// For example, on a target using 8x8 tiles, a map made of 16x16 Tiled tiles
+    /// has a `meta` of 2x2: the cell `(3, 1)` covers the hardware tiles
+    /// `(6, 2)` to `(7, 3)`.
+    ///
+    /// Cells without any Tiled tile are output as [`TileData::EMPTY`].
+    ///
+    /// # Errors
+    ///
+    /// Tiles which cannot be converted (no matching palette, tileset full...) are
+    /// all collected to be reported together. Any other error (unsupported
+    /// orientation, invalid tile size, missing image...) is returned immediately.
     pub(super) fn process_tiled_map(
         &mut self,
         map: &Map,
@@ -131,34 +161,51 @@ impl Builder {
         let tile_size = TileSize::from_img((map.tile_width, map.tile_height));
         let meta = self.check_metatile_size(tile_size)?;
 
-        // Gather the tile layers, including the ones nested in groups
+        // Gather the visible tile layers, including the ones nested in groups
         let mut tile_layers = Vec::new();
-        collect_tile_layers(map.layers(), "", true, &mut tile_layers);
+        collect_tile_layers(map.layers(), &mut MutPath::default(), &mut tile_layers);
 
-        // Each distinct cell is only converted once
+        // Each distinct cell is only converted once, even across layers
         let mut images = ImageCache::default();
         let mut cells = HashMap::<CellKey, TileMap>::new();
         let mut errors = Vec::new();
         let mut out = Vec::with_capacity(tile_layers.len());
 
-        for (name, visible, layer) in tile_layers {
+        // Placeholder for the tiles which failed to be converted
+        let empty_tile = TileMap::new(Array2::from_elem(meta.ndarray_dim(), TileData::EMPTY));
+
+        for (path, layer) in tile_layers {
+            // Area covered by the layer, in cells.
+            // The origin may be negative if the map is infinite.
             let [x0, y0, width, height] = layer_bounds(&layer);
-            let (width, height) = (width as usize, height as usize);
-            // Cells without any tile are left as `empty`
+            let width = width as usize;
+            let height = height as usize;
+
+            // Tile map of the layer, in hardware tiles.
+            // Cells without any Tiled tile are never written, so they stay empty.
             let mut data = Array2::from_elem(
                 (width * meta.width(), height * meta.height()),
                 TileData::EMPTY,
             );
 
+            // Visit the cells row by row. This defines the order in which new tiles are
+            // added to the tileset.
+            // - `(cx, cy)`: position relative to the layer, starts at zero
+            // - `(x, y)`: position in the map, as displayed in Tiled
             for (cy, cx) in iproduct!(0..height, 0..width) {
                 let x = x0 + cx as i32;
                 let y = y0 + cy as i32;
                 if let Some(t) = layer.get_tile(x, y) {
-                    // construct a key to identify the tile
-                    let key = CellKey::new(t.tileset_index(), t.id(), t.flip_h, t.flip_v, t.flip_d);
+                    // The same tile with different flips gives different metatiles,
+                    // so the flags are part of the key.
+                    let key = CellKey::new(
+                        t.tileset_index(),
+                        t.id(),
+                        Flip::new(t.flip_d, t.flip_h, t.flip_v),
+                    );
 
-                    // convert the Tiled tile into a hardware metatile
-                    // (necessary if the Tiled tile is larger than the target tile format)
+                    // Get the hardware tiles composing this cell (a metatile),
+                    // convert the Tiled tile if it is encountered for the first time.
                     let metatile = match cells.entry(key) {
                         Entry::Occupied(entry) => entry.into_mut(),
                         Entry::Vacant(entry) => {
@@ -166,30 +213,27 @@ impl Builder {
                             match self.process(&img, palette.clone()) {
                                 Ok(tiles) => entry.insert(tiles),
                                 Err(err) => {
-                                    // Only report the first occurrence of an invalid tile.
-                                    // The placeholder is never output as an error is returned.
-                                    errors.push((format!("layer `{name}` at ({x}, {y})"), err));
-                                    entry.insert(TileMap::new(Array2::from_elem(
-                                        meta.ndarray_dim(),
-                                        TileData::EMPTY,
-                                    )))
+                                    // Store a placeholder so that an invalid tile is only
+                                    // reported once. It is never output, as `errors` is
+                                    // returned instead of the layers.
+                                    errors.push((format!("layer `{path}` at ({x}, {y})"), err));
+                                    entry.insert(empty_tile.clone())
                                 }
                             }
                         }
                     };
 
-                    // Copy the metatile at its position in the layer (in hardware tiles)
-                    let mx = meta.width();
-                    let my = meta.height();
-                    let (px, py) = (cx * mx, cy * my);
-                    data.slice_mut(s![px..px + mx, py..py + my])
-                        .assign(&metatile.0);
+                    // Copy the metatile into the layer. `(tx, ty)` is the position of
+                    // a hardware tile within the metatile.
+                    for ((tx, ty), &tile) in metatile.0.indexed_iter() {
+                        let index = Ix2(cx * meta.width() + tx, cy * meta.height() + ty);
+                        data[index] = tile;
+                    }
                 }
             }
 
             out.push(LayerTiles {
-                name,
-                visible,
+                path,
                 origin: [x0, y0],
                 tiles: TileMap::new(data),
             });
@@ -216,23 +260,23 @@ impl Builder {
     }
 }
 
-/// Recursively collect the tile layers, flattening group layers.
+/// Recursively collect the visible tile layers, flattening group layers.
+/// Hiding a group in Tiled also hides all the layers it contains.
 fn collect_tile_layers<'m>(
     layers: impl Iterator<Item = Layer<'m>>,
-    prefix: &str,
-    visible: bool,
-    out: &mut Vec<(String, bool, TileLayer<'m>)>,
+    path: &mut MutPath,
+    out: &mut Vec<(Path, TileLayer<'m>)>,
 ) {
-    for layer in layers {
-        let name = format!("{prefix}{}", layer.name);
-        let visible = visible && layer.visible;
+    use LayerType::*;
+
+    for layer in layers.filter(|layer| layer.visible) {
+        path.push(layer.name.clone());
         match layer.layer_type() {
-            LayerType::Tiles(tiles) => out.push((name, visible, tiles)),
-            LayerType::Group(group) => {
-                collect_tile_layers(group.layers(), &format!("{name}/"), visible, out)
-            }
-            LayerType::Objects(_) | LayerType::Image(_) => { /* no tiles */ }
+            Tiles(tiles) => out.push((path.to_path(), tiles)),
+            Group(group) => collect_tile_layers(group.layers(), path, out),
+            Objects(_) | Image(_) => { /* no tiles */ }
         }
+        path.pop();
     }
 }
 
@@ -277,21 +321,31 @@ fn cell_image(
     tile_size: TileSize,
 ) -> Result<RgbaImage, TiledError> {
     let tileset = &map.tilesets()[key.tileset];
-    let mut img = images.tile_image(tileset, key.tile_id)?;
-
-    // Tiled applies the diagonal flip first, then horizontal and vertical flips
-    if key.flip_d {
-        img = imageops::flip_horizontal(&imageops::rotate90(&img));
-    }
-    if key.flip_h {
-        imageops::flip_horizontal_in_place(&mut img);
-    }
-    if key.flip_v {
-        imageops::flip_vertical_in_place(&mut img);
-    }
-
+    let img = images.tile_image(tileset, key.tile_id)?;
+    let img = flip_image(&img, key.flip);
     check_image_size(tileset, key.tile_id, &img, tile_size)?;
     Ok(img)
+}
+
+/// Apply the Tiled flipping flags with a single transformation.
+/// Tiled applies the diagonal flip (swap X and Y) first, then the horizontal
+/// and vertical flips, so each combination is equivalent to one flip or rotation.
+fn flip_image(img: &RgbaImage, flip: Flip) -> RgbaImage {
+    let (w, h) = img.dimensions();
+    match flip.bits() {
+        0b000 => img.clone(),
+        0b010 => imageops::flip_horizontal(img),
+        0b100 => imageops::flip_vertical(img),
+        0b110 => imageops::rotate180(img),
+        0b011 => imageops::rotate90(img),
+        0b101 => imageops::rotate270(img),
+        // Mirror along each diagonal (not provided by `imageops`)
+        0b001 => RgbaImage::from_fn(h, w, |x, y| *img.get_pixel(y, x)),
+        0b111 => RgbaImage::from_fn(h, w, |x, y| *img.get_pixel(w - 1 - y, h - 1 - x)),
+        _ => {
+            panic!("Should not happen")
+        }
+    }
 }
 
 /// Check that the image of a tile has the expected size

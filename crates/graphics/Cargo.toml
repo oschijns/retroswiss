@@ -44,6 +44,8 @@ itertools = "0.15"
 bytes = "1.11"
 bitvec = "1.0"
 bytemuck = "1.25"
+bitflags = "2.13"
+
 
 # Load Aseprite file
 aseprite-loader = "0.4"
