@@ -2,13 +2,14 @@
 
 use crate::data::{coords::TileSize, flip::Flip};
 use core::hash::{Hash, Hasher};
-use ndarray::{ArcArray2, Array2, Axis};
+use ndarray::{ArcArray2, Array2, ArrayView1, Axis};
 use std::sync::Arc;
 
 /// Define a pixel in a tile
 pub type Pix = u8;
 
-/// Tile to serialize in a given binary layout
+/// Tile to serialize in a given binary layout.
+/// Pixels are indexed by `(x, y)`, with the X axis mirrored (see [`Tile::new`]).
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Tile(pub(crate) ArcArray2<Pix>);
 
@@ -51,19 +52,18 @@ impl TileSet {
 }
 
 impl Tile {
-    /// Create a new tile from data
+    /// Create a new tile from pixels indexed by `(x, y)`
     #[inline]
     pub fn new(mut data: Array2<Pix>) -> Self {
-        // reorder pixels to be easier to serialize
-        //data.reverse_axes();
-        data.invert_axis(Axis(1));
+        // mirror the rows to be easier to serialize
+        data.invert_axis(Axis(0));
         Self(ArcArray2::from(data))
     }
 
     /// Create a new empty tile
     #[inline]
     pub fn new_empty(tile_size: TileSize) -> Self {
-        Self(ArcArray2::zeros(tile_size.pixel_dim()))
+        Self(ArcArray2::zeros(tile_size.ndarray_dim()))
     }
 
     /// Get the number of pixels in this tile
@@ -72,11 +72,26 @@ impl Tile {
         self.0.len()
     }
 
+    /// Iterate over the rows of pixels from top to bottom.
+    /// Each row goes from right to left.
+    #[inline]
+    pub fn rows(&self) -> impl Iterator<Item = ArrayView1<'_, Pix>> + Clone {
+        // `y` is constant along a column of the matrix
+        self.0.columns().into_iter()
+    }
+
+    /// Iterate over all the pixels, row by row.
+    /// Each row goes from right to left.
+    #[inline]
+    pub fn pixels(&self) -> impl Iterator<Item = &Pix> {
+        self.0.t().into_iter()
+    }
+
     /// Flip the tile horizontally
     #[inline]
     pub fn flip_horizontal(&self) -> Self {
         let mut data = self.0.clone();
-        data.invert_axis(Axis(1));
+        data.invert_axis(Axis(0));
         Self(data)
     }
 
@@ -84,7 +99,7 @@ impl Tile {
     #[inline]
     pub fn flip_vertical(&self) -> Self {
         let mut data = self.0.clone();
-        data.invert_axis(Axis(0));
+        data.invert_axis(Axis(1));
         Self(data)
     }
 

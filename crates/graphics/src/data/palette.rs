@@ -78,7 +78,7 @@ pub type WorkBuffer = Array2<u8>;
 /// Allocate a work buffer to process tiles
 #[inline]
 pub fn make_workbuffer(tile_size: TileSize) -> WorkBuffer {
-    Array2::zeros(tile_size.pixel_dim())
+    Array2::zeros(tile_size.ndarray_dim())
 }
 
 impl Palette {
@@ -240,12 +240,12 @@ impl Palette {
         workbuffer: &mut WorkBuffer,
     ) -> Result<(), PaletteUseError> {
         // Assign color indexes to each pixel in the image
-        for (out, pixel) in workbuffer.iter_mut().zip(img.pixels()) {
-            if pixel.alpha() >= self.alpha_threshold {
-                *out = self.partition.identify_color_index(pixel.to_rgb())?.0 as u8;
+        for (x, y, pixel) in img.enumerate_pixels() {
+            workbuffer[to_index(x, y)] = if pixel.alpha() >= self.alpha_threshold {
+                self.partition.identify_color_index(pixel.to_rgb())?.0 as u8
             } else {
-                *out = u8::MAX;
-            }
+                u8::MAX
+            };
         }
         Ok(())
     }
@@ -337,11 +337,11 @@ impl Palette {
 
         // Allocate a new tile
         let (w, h) = img.dimensions();
-        let mut tile = Array2::zeros((h as Ix, w as Ix));
+        let mut tile = Array2::zeros(to_index(w, h));
 
         // iterate over each pixel of the input image
-        for (out, pixel) in tile.iter_mut().zip(img.pixels()) {
-            *out = palette.index_of(pixel) as u8;
+        for (x, y, pixel) in img.enumerate_pixels() {
+            tile[to_index(x, y)] = palette.index_of(pixel) as u8;
         }
         tile
     }

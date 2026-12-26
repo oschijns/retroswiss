@@ -74,18 +74,11 @@ impl Vec2 {
         (self.0[0] as u32, self.0[1] as u32)
     }
 
-    /// Get the matrix dimension to use to store a tile map.
-    /// Maps are indexed by `(x, y)`: axis 0 is `x`, axis 1 is `y`.
+    /// Get the dimension of a matrix covering this area, in tiles or in pixels.
+    /// Every matrix is indexed by `(x, y)`: axis 0 is `x`, axis 1 is `y`.
     #[inline]
     pub fn ndarray_dim(self) -> Ix2 {
         Ix2(self.0[0] as Ix, self.0[1] as Ix)
-    }
-
-    /// Get the matrix dimension to use to store the pixels of a tile.
-    /// Pixels are stored row by row: axis 0 is `y`, axis 1 is `x`.
-    #[inline]
-    pub fn pixel_dim(self) -> Ix2 {
-        Ix2(self.0[1] as Ix, self.0[0] as Ix)
     }
 
     /// Return true if the coordinates selected is within bound

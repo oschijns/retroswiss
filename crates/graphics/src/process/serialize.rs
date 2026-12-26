@@ -166,7 +166,7 @@ impl SerializeTileSet for ProfileNeoGeo {
         // `Msb0` because the leftmost pixel must end up in the lowest bit
         let mut bits = BitVec::<u8, Msb0>::with_capacity(tileset.pixel_count() * 4);
         for tile in tileset.tiles.iter() {
-            for (row, mask) in iproduct!(tile.0.rows(), MASK) {
+            for (row, mask) in iproduct!(tile.rows(), MASK) {
                 bits.extend(row.iter().map(|&pix| pix & mask != 0));
             }
         }
@@ -238,7 +238,7 @@ fn extract_cell(tile: &Tile, size: usize, columns: usize, column: usize, row: us
     // The rows of a tile are mirrored: the leftmost column is stored last
     let x = (columns - 1 - column) * size;
     let y = row * size;
-    Tile(tile.0.slice(s![y..y + size, x..x + size]).to_shared())
+    Tile(tile.0.slice(s![x..x + size, y..y + size]).to_shared())
 }
 
 // MARK: Strategies
@@ -436,7 +436,7 @@ where
         // iterate over each tile
         for tile in tileset.tiles.iter() {
             // iterate over each pixel of the tile
-            for &pix in tile.0.iter() {
+            for &pix in tile.pixels() {
                 // Simply store whenever the pixel is OFF or ON
                 serial.push(pix != 0);
             }
@@ -459,7 +459,7 @@ where
         // rows are mirrored, so they are reversed to go from left to right
         if self.high_bit_first {
             for tile in tileset.tiles.iter() {
-                for row in tile.0.rows() {
+                for row in tile.rows() {
                     for &pix in row.iter().rev() {
                         for bit in (0..self.bits_per_pixel).rev() {
                             serial.push(pix & (1 << bit) != 0);
@@ -469,7 +469,7 @@ where
             }
         } else {
             for tile in tileset.tiles.iter() {
-                for row in tile.0.rows() {
+                for row in tile.rows() {
                     for &pix in row.iter().rev() {
                         for bit in 0..self.bits_per_pixel {
                             serial.push(pix & (1 << bit) != 0);
@@ -500,7 +500,7 @@ where
             // iterate over each tile
             for tile in tileset.tiles.iter() {
                 // iterate over each pixel of the tile
-                for &pix in tile.0.iter() {
+                for &pix in tile.pixels() {
                     // Store the bit of the bitplane
                     serial.push(pix & mask != 0);
                 }
@@ -528,7 +528,7 @@ where
                 let mask = 1 << plane;
 
                 // iterate over each pixel of the tile
-                for &pix in tile.0.iter() {
+                for &pix in tile.pixels() {
                     // Store the bit of the bitplane
                     serial.push(pix & mask != 0);
                 }
@@ -551,7 +551,7 @@ where
 
         // iterate over each tile
         for tile in tileset.tiles.iter() {
-            for row in tile.0.rows() {
+            for row in tile.rows() {
                 // for each bitplane to serialize
                 for plane in 0..self.bits_per_pixel {
                     let mask = 1 << plane;
@@ -583,7 +583,7 @@ where
         for tile in tileset.tiles.iter() {
             // for each bitplane to serialize
             for plane_pair in (0..self.bits_per_pixel).step_by(2) {
-                for row in tile.0.rows() {
+                for row in tile.rows() {
                     let mask0 = 0b01 << plane_pair;
                     let mask1 = 0b10 << plane_pair;
 
@@ -622,13 +622,9 @@ mod tests {
 
     /// Build a tile from a function returning the color index at `(x, y)`,
     /// where `(0, 0)` is the top-left pixel.
-    /// The matrix is filled in the same order as in `palette.rs`.
     fn tile(width: usize, height: usize, pixel: impl Fn(usize, usize) -> u8) -> Tile {
-        let mut data = Array2::zeros(TileSize::new(width, height).pixel_dim());
-        for (i, out) in data.iter_mut().enumerate() {
-            *out = pixel(i % width, i / width);
-        }
-        Tile::new(data)
+        let dim = TileSize::new(width, height).ndarray_dim();
+        Tile::new(Array2::from_shape_fn(dim, |(x, y)| pixel(x, y)))
     }
 
     /// Build a square tile from a few rows, all the other rows are filled with zeroes
