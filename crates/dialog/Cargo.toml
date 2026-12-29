@@ -18,7 +18,8 @@ src-gen = ["dep:minijinja"]
 binary = ["dep:clap", "dep:serde_json", "dep:retroswiss-common", "src-gen"]
 
 [[bin]]
-name = "main"
+name = "rsw-dialog"
+path = "src/bin/main.rs"
 required-features = ["binary"]
 
 

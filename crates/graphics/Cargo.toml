@@ -18,7 +18,8 @@ src-gen = ["dep:minijinja"]
 binary = ["dep:clap", "dep:serde_json", "src-gen"]
 
 [[bin]]
-name = "main"
+name = "rsw-graphics"
+path = "src/bin/main.rs"
 required-features = ["binary"]
 
 
